@@ -1,0 +1,485 @@
+import { useState } from 'react';
+import { findAirport, searchAirports } from '../lib/airports';
+import { addDays, deviceTimeZone, fmtDateShort, fmtDuration, isValidDate, listTimeZones, offsetLabel, diffDays } from '../lib/dates';
+import { blankFlight, blankHotel } from '../lib/defaults';
+import { placeUrl, safeUrl, telUrl } from '../lib/geo';
+import { fmtMoney } from '../lib/labels';
+import { syncLinkedExpense } from '../lib/linkedExpense';
+import { createRecord, removeRecord, restoreRecord, updateRecord } from '../lib/repo';
+import { flightTiming, validateFlight } from '../lib/schedule';
+import type { Flight, Hotel } from '../lib/types';
+import { clean, parseAmount, validateMoney, validateTimes, validateUrl, type Errors } from '../lib/validate';
+import { AttachmentField } from '../ui/attachments';
+import { AmountInput, CurrencySelect, Field } from '../ui/form';
+import { useTripRows } from '../ui/hooks';
+import { Icon } from '../ui/Icon';
+import { PlaceField } from '../ui/PlaceField';
+import { navigate } from '../ui/router';
+import { Sheet } from '../ui/Sheet';
+import { errorText, useToast } from '../ui/toast';
+import { MoreButton, SyncBadge, useTripCtx } from './TripShell';
+import { fmtDateTime } from '../lib/dates';
+
+function TzSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  const tzs = listTimeZones();
+  return (
+    <select id={id} className="select" value={value} onChange={(e) => onChange(e.target.value)}>
+      {!tzs.includes(value) && <option value={value}>{value}</option>}
+      {tzs.map((z) => (
+        <option key={z} value={z}>
+          {z} ({offsetLabel(z)})
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function AirportInput({ id, code, onPick }: { id: string; code: string; onPick: (code: string, name: string, tz: string | null) => void }) {
+  const [q, setQ] = useState(code);
+  const [open, setOpen] = useState(false);
+  const results = open ? searchAirports(q) : [];
+  return (
+    <div style={{ position: 'relative' }}>
+      <input
+        id={id}
+        className="input"
+        value={q}
+        placeholder="HND / 羽田"
+        autoCapitalize="characters"
+        autoComplete="off"
+        maxLength={40}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+          const a = findAirport(e.target.value);
+          onPick(e.target.value.toUpperCase().slice(0, 4), a?.name ?? '', a?.tz ?? null);
+        }}
+        onBlur={() => setTimeout(() => setOpen(false), 200)}
+      />
+      {results.length > 0 && (
+        <div className="suggest" style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, top: '100%' }}>
+          {results.map((a) => (
+            <button
+              key={a.code}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setQ(a.code);
+                setOpen(false);
+                onPick(a.code, a.name, a.tz);
+              }}
+            >
+              <b>{a.code}</b> {a.name}
+              <div className="caption">{a.city} · {offsetLabel(a.tz)}</div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void }) {
+  const { trip, readOnly } = useTripCtx();
+  const toast = useToast();
+  const [d, setD] = useState(() => (flight ? { ...flight } : { ...blankFlight(trip.id, trip.startDate, trip.homeCurrency), arrTz: trip.timezone }));
+  const [price, setPrice] = useState(flight?.price != null ? String(flight.price) : '');
+  const [errors, setErrors] = useState<Errors>({});
+  const [dirty, setDirty] = useState(false);
+  const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => {
+    setD((x) => ({ ...x, [k]: v }));
+    setDirty(true);
+  };
+  const timing = flightTiming(d);
+  const timingErr = validateFlight(d);
+
+  const save = async () => {
+    const p = parseAmount(price);
+    const e: Errors = { ...validateTimes(d.depTime, d.arrTime), ...validateMoney(p, 'price') };
+    if (!d.flightNo.trim() && !d.airline.trim()) e.flightNo = '航空会社か便名を入力してください';
+    if (!isValidDate(d.depDate)) e.depDate = '出発日を入力してください';
+    if (!isValidDate(d.arrDate)) e.arrDate = '到着日を入力してください';
+    if (timingErr && timing.minutes !== null && timing.minutes <= 0) e.arrTime = timingErr;
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    try {
+      const fields = { ...d, airline: clean(d.airline, 60), flightNo: clean(d.flightNo, 20).toUpperCase(), fromName: clean(d.fromName), toName: clean(d.toName), seat: clean(d.seat, 30), bookingRef: clean(d.bookingRef, 60), baggage: clean(d.baggage, 200), memo: clean(d.memo, 4000), depTerminal: clean(d.depTerminal, 40), arrTerminal: clean(d.arrTerminal, 40), price: p };
+      const saved = flight ? (await updateRecord('flights', flight.id, fields))! : await createRecord('flights', fields);
+      const name = [saved.airline, saved.flightNo].filter(Boolean).join(' ');
+      const expenseId = await syncLinkedExpense(trip, { kind: 'flight', id: saved.id }, saved.expenseId, { title: `航空券 ${name} ${saved.fromCode}→${saved.toCode}`, category: 'flight', amount: p, currency: saved.currency, date: saved.depDate, confirmed: !!saved.bookingRef });
+      if (expenseId !== saved.expenseId) await updateRecord('flights', saved.id, { expenseId });
+      toast.show('フライトを保存しました');
+      onClose();
+    } catch (err) {
+      toast.show(errorText(err), { kind: 'error' });
+    }
+  };
+
+  return (
+    <Sheet title={flight ? 'フライト' : 'フライトを追加'} onClose={onClose} full dirty={dirty} action={!readOnly && <button className="text-btn bold" onClick={save}>保存</button>}>
+      <fieldset disabled={readOnly} className="form" style={{ border: 0, padding: 0, margin: 0 }}>
+        <div className="row2">
+          <Field label="航空会社" htmlFor="ff-air">
+            <input id="ff-air" className="input" value={d.airline} maxLength={60} placeholder="例: ANA" onChange={(e) => set('airline', e.target.value)} />
+          </Field>
+          <Field label="便名" error={errors.flightNo} htmlFor="ff-no">
+            <input id="ff-no" className="input" value={d.flightNo} maxLength={20} autoCapitalize="characters" placeholder="NH184" onChange={(e) => set('flightNo', e.target.value)} />
+          </Field>
+        </div>
+        <div className="list-header" style={{ margin: '6px 4px 0' }}>🛫 出発</div>
+        <div className="row2">
+          <Field label="空港" htmlFor="ff-from">
+            <AirportInput id="ff-from" code={d.fromCode} onPick={(code, name, tz) => { setD((x) => ({ ...x, fromCode: code, fromName: name || x.fromName, depTz: tz ?? x.depTz })); setDirty(true); }} />
+          </Field>
+          <Field label="ターミナル" htmlFor="ff-dt">
+            <input id="ff-dt" className="input" value={d.depTerminal} maxLength={40} placeholder="第3ターミナル" onChange={(e) => set('depTerminal', e.target.value)} />
+          </Field>
+        </div>
+        {d.fromName && <div className="field-hint">{d.fromName}</div>}
+        <div className="row2">
+          <Field label="出発日（現地）" error={errors.depDate} htmlFor="ff-dd">
+            <input id="ff-dd" type="date" className="input" value={d.depDate} onChange={(e) => { const v = e.target.value; setD((x) => ({ ...x, depDate: v, arrDate: !x.arrDate || x.arrDate < v ? v : x.arrDate })); setDirty(true); }} />
+          </Field>
+          <Field label="出発時刻（現地）" error={errors.depTime} htmlFor="ff-dtm">
+            <input id="ff-dtm" type="time" className="input" value={d.depTime} onChange={(e) => set('depTime', e.target.value)} />
+          </Field>
+        </div>
+        <Field label="出発地のタイムゾーン" htmlFor="ff-dtz">
+          <TzSelect id="ff-dtz" value={d.depTz} onChange={(v) => set('depTz', v)} />
+        </Field>
+        <div className="list-header" style={{ margin: '6px 4px 0' }}>🛬 到着</div>
+        <div className="row2">
+          <Field label="空港" htmlFor="ff-to">
+            <AirportInput id="ff-to" code={d.toCode} onPick={(code, name, tz) => { setD((x) => ({ ...x, toCode: code, toName: name || x.toName, arrTz: tz ?? x.arrTz })); setDirty(true); }} />
+          </Field>
+          <Field label="ターミナル" htmlFor="ff-at">
+            <input id="ff-at" className="input" value={d.arrTerminal} maxLength={40} onChange={(e) => set('arrTerminal', e.target.value)} />
+          </Field>
+        </div>
+        {d.toName && <div className="field-hint">{d.toName}</div>}
+        <div className="row2">
+          <Field label="到着日（現地）" error={errors.arrDate} htmlFor="ff-ad">
+            <input id="ff-ad" type="date" className="input" value={d.arrDate} onChange={(e) => set('arrDate', e.target.value)} />
+          </Field>
+          <Field label="到着時刻（現地）" error={errors.arrTime} htmlFor="ff-atm">
+            <input id="ff-atm" type="time" className="input" value={d.arrTime} onChange={(e) => set('arrTime', e.target.value)} />
+          </Field>
+        </div>
+        <Field label="到着地のタイムゾーン" htmlFor="ff-atz">
+          <TzSelect id="ff-atz" value={d.arrTz} onChange={(v) => set('arrTz', v)} />
+        </Field>
+        {timing.minutes !== null && (
+          <div className={`banner ${timingErr ? 'warn' : 'info'}`}>
+            <span>{timingErr ? '⚠️' : '⏱️'}</span>
+            <div className="grow">
+              {timingErr ?? (
+                <>
+                  飛行時間 <b style={{ display: 'inline' }}>{fmtDuration(timing.minutes)}</b>
+                  {timing.dayShift !== 0 && `（現地日付で${timing.dayShift > 0 ? '+' : ''}${timing.dayShift}日：時差・日付変更線を考慮済み）`}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        <div className="row2">
+          <Field label="座席" htmlFor="ff-seat">
+            <input id="ff-seat" className="input" value={d.seat} maxLength={30} placeholder="32A" onChange={(e) => set('seat', e.target.value)} />
+          </Field>
+          <Field label="予約番号" htmlFor="ff-ref">
+            <input id="ff-ref" className="input" value={d.bookingRef} maxLength={60} autoCapitalize="characters" onChange={(e) => set('bookingRef', e.target.value)} />
+          </Field>
+        </div>
+        <Field label="預け入れ荷物" htmlFor="ff-bag">
+          <input id="ff-bag" className="input" value={d.baggage} maxLength={200} placeholder="23kg × 2個" onChange={(e) => set('baggage', e.target.value)} />
+        </Field>
+        <div className="row2">
+          <Field label="料金（予算に計上）" error={errors.price} htmlFor="ff-price">
+            <AmountInput id="ff-price" value={price} onChange={(v) => { setPrice(v); setDirty(true); }} />
+          </Field>
+          <Field label="通貨" htmlFor="ff-cur">
+            <CurrencySelect id="ff-cur" value={d.currency} onChange={(v) => set('currency', v)} />
+          </Field>
+        </div>
+        <Field label="チケット画像・eチケットPDF">
+          <AttachmentField tripId={trip.id} ids={d.attachmentIds} readOnly={readOnly} onChange={(ids) => set('attachmentIds', ids)} />
+        </Field>
+        <Field label="メモ" htmlFor="ff-memo">
+          <textarea id="ff-memo" className="textarea" value={d.memo} maxLength={4000} onChange={(e) => set('memo', e.target.value)} />
+        </Field>
+        {!readOnly && <button type="button" className="btn" onClick={save}>保存</button>}
+        {flight && !readOnly && (
+          <button
+            type="button"
+            className="btn danger"
+            onClick={async () => {
+              await removeRecord('flights', flight.id);
+              if (flight.expenseId) await removeRecord('expenses', flight.expenseId).catch(() => {});
+              onClose();
+              toast.show('フライトを削除しました', { action: { label: '元に戻す', run: async () => { await restoreRecord('flights', flight.id); if (flight.expenseId) await restoreRecord('expenses', flight.expenseId).catch(() => {}); } } });
+            }}
+          >
+            <Icon name="trash" /> 削除
+          </button>
+        )}
+        {flight && <p className="caption" style={{ textAlign: 'center' }}>最終更新: {flight.updatedBy} · {fmtDateTime(flight.updatedAt)}</p>}
+      </fieldset>
+    </Sheet>
+  );
+}
+
+function HotelForm({ hotel, onClose }: { hotel?: Hotel; onClose: () => void }) {
+  const { trip, readOnly } = useTripCtx();
+  const toast = useToast();
+  const [d, setD] = useState(() => (hotel ? { ...hotel } : { ...blankHotel(trip.id, trip.startDate, trip.endDate, trip.localCurrency) }));
+  const [price, setPrice] = useState(hotel?.price != null ? String(hotel.price) : '');
+  const [errors, setErrors] = useState<Errors>({});
+  const [dirty, setDirty] = useState(false);
+  const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => {
+    setD((x) => ({ ...x, [k]: v }));
+    setDirty(true);
+  };
+  const nights = isValidDate(d.checkInDate) && isValidDate(d.checkOutDate) ? diffDays(d.checkInDate, d.checkOutDate) : 0;
+
+  const save = async () => {
+    const p = parseAmount(price);
+    const e: Errors = { ...validateTimes(d.checkInTime, d.checkOutTime), ...validateMoney(p, 'price'), ...validateUrl(d.url) };
+    if (!d.name.trim()) e.name = 'ホテル名を入力してください';
+    if (!isValidDate(d.checkInDate)) e.checkInDate = 'チェックイン日を入力してください';
+    if (!isValidDate(d.checkOutDate)) e.checkOutDate = 'チェックアウト日を入力してください';
+    else if (nights <= 0) e.checkOutDate = 'チェックアウトはチェックインの翌日以降にしてください';
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    try {
+      const fields = { ...d, name: clean(d.name), address: clean(d.address, 300), bookingRef: clean(d.bookingRef, 60), roomType: clean(d.roomType, 80), phone: clean(d.phone, 40), url: d.url.trim(), memo: clean(d.memo, 4000), price: p };
+      const saved = hotel ? (await updateRecord('hotels', hotel.id, fields))! : await createRecord('hotels', fields);
+      const expenseId = await syncLinkedExpense(trip, { kind: 'hotel', id: saved.id }, saved.expenseId, { title: `宿泊 ${saved.name}（${nights}泊）`, category: 'hotel', amount: p, currency: saved.currency, date: saved.checkInDate, confirmed: !!saved.bookingRef });
+      if (expenseId !== saved.expenseId) await updateRecord('hotels', saved.id, { expenseId });
+      toast.show('ホテルを保存しました');
+      onClose();
+    } catch (err) {
+      toast.show(errorText(err), { kind: 'error' });
+    }
+  };
+
+  return (
+    <Sheet title={hotel ? 'ホテル' : 'ホテルを追加'} onClose={onClose} full dirty={dirty} action={!readOnly && <button className="text-btn bold" onClick={save}>保存</button>}>
+      <fieldset disabled={readOnly} className="form" style={{ border: 0, padding: 0, margin: 0 }}>
+        <Field label="ホテル名" error={errors.name} htmlFor="hf-name">
+          <input id="hf-name" className={`input${errors.name ? ' invalid' : ''}`} value={d.name} maxLength={120} onChange={(e) => set('name', e.target.value)} />
+        </Field>
+        <PlaceField value={{ address: d.address, lat: d.lat, lng: d.lng }} title={d.name} near={trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null} onChange={(v) => { setD((x) => ({ ...x, ...v })); setDirty(true); }} />
+        <div className="row2">
+          <Field label="チェックイン" error={errors.checkInDate} htmlFor="hf-cid">
+            <input id="hf-cid" type="date" className="input" value={d.checkInDate} onChange={(e) => { const v = e.target.value; setD((x) => ({ ...x, checkInDate: v, checkOutDate: !x.checkOutDate || x.checkOutDate <= v ? addDays(v, 1) : x.checkOutDate })); setDirty(true); }} />
+          </Field>
+          <Field label="時刻" error={errors.startTime} htmlFor="hf-cit">
+            <input id="hf-cit" type="time" className="input" value={d.checkInTime} onChange={(e) => set('checkInTime', e.target.value)} />
+          </Field>
+        </div>
+        <div className="row2">
+          <Field label="チェックアウト" error={errors.checkOutDate} hint={nights > 0 ? `${nights}泊` : undefined} htmlFor="hf-cod">
+            <input id="hf-cod" type="date" className="input" value={d.checkOutDate} onChange={(e) => set('checkOutDate', e.target.value)} />
+          </Field>
+          <Field label="時刻" error={errors.endTime} htmlFor="hf-cot">
+            <input id="hf-cot" type="time" className="input" value={d.checkOutTime} onChange={(e) => set('checkOutTime', e.target.value)} />
+          </Field>
+        </div>
+        <div className="row2">
+          <Field label="予約番号" htmlFor="hf-ref">
+            <input id="hf-ref" className="input" value={d.bookingRef} maxLength={60} onChange={(e) => set('bookingRef', e.target.value)} />
+          </Field>
+          <Field label="部屋タイプ" htmlFor="hf-room">
+            <input id="hf-room" className="input" value={d.roomType} maxLength={80} placeholder="ツイン" onChange={(e) => set('roomType', e.target.value)} />
+          </Field>
+        </div>
+        <div className="row2">
+          <Field label="宿泊料金（合計）" error={errors.price} htmlFor="hf-price">
+            <AmountInput id="hf-price" value={price} onChange={(v) => { setPrice(v); setDirty(true); }} />
+          </Field>
+          <Field label="通貨" htmlFor="hf-cur">
+            <CurrencySelect id="hf-cur" value={d.currency} onChange={(v) => set('currency', v)} />
+          </Field>
+        </div>
+        <div className="row2">
+          <Field label="電話番号" htmlFor="hf-tel">
+            <input id="hf-tel" className="input" type="tel" value={d.phone} maxLength={40} onChange={(e) => set('phone', e.target.value)} />
+          </Field>
+          <Field label="公式サイト" error={errors.url} htmlFor="hf-url">
+            <input id="hf-url" className="input" type="url" inputMode="url" value={d.url} placeholder="https://" onChange={(e) => set('url', e.target.value)} />
+          </Field>
+        </div>
+        <Field label="予約確認書">
+          <AttachmentField tripId={trip.id} ids={d.attachmentIds} readOnly={readOnly} onChange={(ids) => set('attachmentIds', ids)} />
+        </Field>
+        <Field label="メモ" htmlFor="hf-memo">
+          <textarea id="hf-memo" className="textarea" value={d.memo} maxLength={4000} onChange={(e) => set('memo', e.target.value)} />
+        </Field>
+        {!readOnly && <button type="button" className="btn" onClick={save}>保存</button>}
+        {hotel && !readOnly && (
+          <button
+            type="button"
+            className="btn danger"
+            onClick={async () => {
+              await removeRecord('hotels', hotel.id);
+              if (hotel.expenseId) await removeRecord('expenses', hotel.expenseId).catch(() => {});
+              onClose();
+              toast.show('ホテルを削除しました', { action: { label: '元に戻す', run: async () => { await restoreRecord('hotels', hotel.id); if (hotel.expenseId) await restoreRecord('expenses', hotel.expenseId).catch(() => {}); } } });
+            }}
+          >
+            <Icon name="trash" /> 削除
+          </button>
+        )}
+        {hotel && <p className="caption" style={{ textAlign: 'center' }}>最終更新: {hotel.updatedBy} · {fmtDateTime(hotel.updatedAt)}</p>}
+      </fieldset>
+    </Sheet>
+  );
+}
+
+export default function Bookings() {
+  const { trip, readOnly } = useTripCtx();
+  const flights = (useTripRows('flights', trip.id) ?? []).sort((a, b) => (flightTiming(a).depUtc ?? 0) - (flightTiming(b).depUtc ?? 0));
+  const hotels = (useTripRows('hotels', trip.id) ?? []).sort((a, b) => a.checkInDate.localeCompare(b.checkInDate));
+  const [flight, setFlight] = useState<Flight | 'new' | null>(null);
+  const [hotel, setHotel] = useState<Hotel | 'new' | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  // ホテル未登録の夜を検出（複数ホテルを移動する旅行向け）
+  const nights: string[] = [];
+  if (isValidDate(trip.startDate) && isValidDate(trip.endDate)) for (let d = trip.startDate; d < trip.endDate; d = addDays(d, 1)) nights.push(d);
+  const uncovered = hotels.length ? nights.filter((n) => !hotels.some((h) => n >= h.checkInDate && n < h.checkOutDate)) : [];
+
+  return (
+    <div className="screen">
+      <div className="topbar">
+        <button className="icon-btn" aria-label="概要へ" onClick={() => navigate(`/t/${trip.id}`)}>
+          <Icon name="back" />
+        </button>
+        <div className="title-sm">予約</div>
+        <SyncBadge />
+        <MoreButton />
+      </div>
+
+      <div className="section-title">
+        ✈️ フライト {!readOnly && <button onClick={() => setFlight('new')}>追加</button>}
+      </div>
+      {flights.length === 0 ? (
+        <div className="card">
+          <p className="caption" style={{ margin: 0 }}>フライトは未登録です。便名・時刻・座席・eチケットをまとめて保存できます。</p>
+        </div>
+      ) : (
+        <div className="stack">
+          {flights.map((f) => {
+            const t = flightTiming(f);
+            return (
+              <button key={f.id} className="card tap" style={{ textAlign: 'left', width: '100%' }} onClick={() => setFlight(f)}>
+                <div className="hstack" style={{ justifyContent: 'space-between' }}>
+                  <span className="caption">
+                    {[f.airline, f.flightNo].filter(Boolean).join(' ')} · {fmtDateShort(f.depDate)}
+                  </span>
+                  {f.bookingRef ? <span className="badge ok">予約 {f.bookingRef}</span> : <span className="badge warn">予約番号未登録</span>}
+                </div>
+                <div className="hstack" style={{ justifyContent: 'space-between', marginTop: 8 }}>
+                  <div>
+                    <div style={{ fontSize: 26, fontWeight: 800 }}>{f.fromCode || '—'}</div>
+                    <div style={{ fontWeight: 600 }}>{f.depTime || '--:--'}</div>
+                    <div className="caption">{f.depTerminal}</div>
+                  </div>
+                  <div style={{ textAlign: 'center', flex: 1 }} className="caption">
+                    ✈︎
+                    <div>{t.minutes !== null && t.minutes > 0 ? fmtDuration(t.minutes) : ''}</div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: 26, fontWeight: 800 }}>{f.toCode || '—'}</div>
+                    <div style={{ fontWeight: 600 }}>
+                      {f.arrTime || '--:--'}
+                      {t.dayShift !== 0 && <sup style={{ color: 'var(--danger)' }}>{t.dayShift > 0 ? `+${t.dayShift}` : t.dayShift}</sup>}
+                    </div>
+                    <div className="caption">{f.arrTerminal}</div>
+                  </div>
+                </div>
+                <div className="hstack wrap" style={{ marginTop: 8 }}>
+                  {f.seat && <span className="badge">座席 {f.seat}</span>}
+                  {f.baggage && <span className="badge">🧳 {f.baggage}</span>}
+                  {f.attachmentIds.length > 0 && <span className="badge accent">📎 {f.attachmentIds.length}</span>}
+                  {f.price !== null && <span className="badge">{fmtMoney(f.price, f.currency)}</span>}
+                  {f.depTz !== f.arrTz && <span className="badge">時差 {offsetLabel(f.depTz)}→{offsetLabel(f.arrTz)}</span>}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="section-title">
+        🏨 ホテル {!readOnly && <button onClick={() => setHotel('new')}>追加</button>}
+      </div>
+      {hotels.length === 0 ? (
+        <div className="card">
+          <p className="caption" style={{ margin: 0 }}>ホテルは未登録です。複数のホテルを移動する旅行にも対応しています。</p>
+        </div>
+      ) : (
+        <div className="stack">
+          {hotels.map((h) => {
+            const n = diffDays(h.checkInDate, h.checkOutDate);
+            const map = placeUrl({ ...h, title: h.name });
+            const tel = telUrl(h.phone);
+            const site = safeUrl(h.url);
+            return (
+              <div key={h.id} className="card">
+                <button style={{ textAlign: 'left', width: '100%' }} onClick={() => setHotel(h)}>
+                  <div className="hstack" style={{ justifyContent: 'space-between' }}>
+                    <b style={{ fontSize: 17 }}>{h.name}</b>
+                    {h.bookingRef ? <span className="badge ok">予約済</span> : <span className="badge warn">番号未登録</span>}
+                  </div>
+                  <div className="caption" style={{ marginTop: 4 }}>
+                    {fmtDateShort(h.checkInDate)} {h.checkInTime} IN → {fmtDateShort(h.checkOutDate)} {h.checkOutTime} OUT · {n}泊
+                  </div>
+                  <div className="hstack wrap" style={{ marginTop: 6 }}>
+                    {h.roomType && <span className="badge">{h.roomType}</span>}
+                    {h.bookingRef && <span className="badge">#{h.bookingRef}</span>}
+                    {h.price !== null && <span className="badge">{fmtMoney(h.price, h.currency)}</span>}
+                    {h.attachmentIds.length > 0 && <span className="badge accent">📎 {h.attachmentIds.length}</span>}
+                  </div>
+                </button>
+                <div className="hstack" style={{ marginTop: 10 }}>
+                  {map && <a className="btn small secondary" href={map} target="_blank" rel="noopener noreferrer">📍 地図</a>}
+                  {tel && <a className="btn small plain" href={tel}>📞 電話</a>}
+                  {site && <a className="btn small plain" href={site} target="_blank" rel="noopener noreferrer">🌐 サイト</a>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {uncovered.length > 0 && (
+        <div className="banner warn" style={{ marginTop: 12 }}>
+          <span>🛏️</span>
+          <div className="grow">宿泊先が未登録の夜: {uncovered.map((n) => fmtDateShort(n)).join('、')}</div>
+        </div>
+      )}
+      <p className="list-footer" style={{ marginTop: 12 }}>この端末のタイムゾーン: {deviceTimeZone()}（{offsetLabel(deviceTimeZone())}）。フライト時刻はすべて現地時刻で入力します。</p>
+
+      {!readOnly && (
+        <button className="fab" aria-label="予約を追加" onClick={() => setAdding(true)}>
+          <Icon name="plus" />
+        </button>
+      )}
+      {adding && (
+        <Sheet title="予約を追加" onClose={() => setAdding(false)}>
+          <div className="list">
+            <button className="row indent" onClick={() => { setAdding(false); setFlight('new'); }}>
+              <span className="row-icon" style={{ background: '#0A84FF' }}>✈️</span>
+              <div className="grow label">フライト</div>
+            </button>
+            <button className="row indent" onClick={() => { setAdding(false); setHotel('new'); }}>
+              <span className="row-icon" style={{ background: '#AF52DE' }}>🏨</span>
+              <div className="grow label">ホテル</div>
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {flight && <FlightForm flight={flight === 'new' ? undefined : flight} onClose={() => setFlight(null)} />}
+      {hotel && <HotelForm hotel={hotel === 'new' ? undefined : hotel} onClose={() => setHotel(null)} />}
+    </div>
+  );
+}
