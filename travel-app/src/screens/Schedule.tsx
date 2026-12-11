@@ -13,12 +13,13 @@ import { tripPhase } from '../lib/tripStatus';
 import type { Plan } from '../lib/types';
 import { getWeather, weatherLabel } from '../lib/weather';
 import { Empty } from '../ui/form';
+import { Glyph, NavBar } from '../ui/kit';
 import { useAsync, useTripRows } from '../ui/hooks';
-import { Icon } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { navigate, useRoute } from '../ui/router';
 import { errorText, useToast } from '../ui/toast';
 import { PlanForm } from './PlanForm';
-import { MoreButton, SyncBadge, useTripCtx } from './TripShell';
+import { ScheduleViewSwitch, SyncBadge, useTripCtx } from './TripShell';
 
 function PlanCard({ plan, warnings, onOpen, readOnly }: { plan: Plan; warnings: ScheduleWarning[]; onOpen: () => void; readOnly: boolean }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: plan.id, disabled: readOnly });
@@ -27,38 +28,36 @@ function PlanCard({ plan, warnings, onOpen, readOnly }: { plan: Plan; warnings: 
   return (
     <div ref={setNodeRef} style={style}>
       <div className={`plan-card${isDragging ? ' dragging' : ''}${plan.visited ? ' visited' : ''}`}>
-        <span className="bar" style={{ background: L.color }} />
         <button className="main" onClick={onOpen} aria-label={`${plan.title}を開く`}>
           <div className="time">
             {plan.startTime || <span className="faint">--:--</span>}
-            {plan.endTime && <small>〜{plan.endTime}</small>}
+            {plan.endTime && <small>{plan.endTime}</small>}
             {!plan.endTime && plan.durationMin ? <small>{fmtDuration(plan.durationMin)}</small> : null}
           </div>
+          <Glyph icon={L.icon} color={L.color} />
           <div className="info">
-            <b>
-              {L.emoji} {plan.title}
-            </b>
+            <b>{plan.title}</b>
             {plan.address && <div className="caption ellipsis">{plan.address.split(',')[0]}</div>}
             <div className="tags">
-              {plan.favorite && <span className="badge warn">★</span>}
+              {plan.visited && <span className="badge ok"><Icon name="check" stroke={2.5} />訪問済</span>}
               {plan.needsBooking && (plan.booked ? <span className="badge ok">予約済</span> : <span className="badge danger">要予約</span>)}
+              {plan.favorite && <span className="badge warn"><Icon name="star" fill />お気に入り</span>}
               {plan.bookingRef && <span className="badge">#{plan.bookingRef}</span>}
               {plan.cost !== null && <span className="badge">{fmtMoney(plan.cost, plan.currency)}</span>}
-              {plan.caution && <span className="badge warn">⚠️ {plan.caution.slice(0, 16)}</span>}
-              {plan.photoIds.length > 0 && <span className="badge">📷{plan.photoIds.length}</span>}
-              {plan.visited && <span className="badge ok">✓ 訪問済</span>}
+              {plan.caution && <span className="badge warn"><Icon name="alert" />{plan.caution.slice(0, 14)}</span>}
+              {plan.photoIds.length > 0 && <span className="badge"><Icon name="image" />{plan.photoIds.length}</span>}
             </div>
           </div>
         </button>
         {!readOnly && (
           <button className="handle" aria-label={`${plan.title}を並べ替え`} {...attributes} {...listeners}>
-            <Icon name="grip" stroke={3} />
+            <Icon name="grip" stroke={2.75} />
           </button>
         )}
       </div>
       {warnings.map((w, i) => (
         <div key={i} className={`warn-line ${w.level}`} role="note">
-          <span aria-hidden="true">{w.level === 'error' ? '⛔️' : '⚠️'}</span>
+          <Icon name={w.level === 'error' ? 'xcircle' : 'alert'} />
           <span>{w.message}</span>
         </div>
       ))}
@@ -66,16 +65,19 @@ function PlanCard({ plan, warnings, onOpen, readOnly }: { plan: Plan; warnings: 
   );
 }
 
+const MODE_ICON: Record<string, IconName> = { walk: 'walk', transit: 'train', car: 'car' };
+
 function SegmentLine({ seg, plans, mapApp }: { seg: Segment; plans: Plan[]; mapApp: MapApp }) {
   const from = plans.find((p) => p.id === seg.fromId);
   const to = plans.find((p) => p.id === seg.toId);
   const url = to ? directionsUrl(to, seg.mode, mapApp, from) : null;
   return (
     <div className="seg-line">
+      <Icon name={MODE_ICON[seg.mode] ?? 'walk'} />
       {MODE_LABEL[seg.mode]} 約{fmtDuration(seg.minutes)} · {fmtKm(seg.km)}
       {url && (
         <a href={url} target="_blank" rel="noopener noreferrer">
-          経路 ↗
+          経路 <Icon name="external" />
         </a>
       )}
     </div>
@@ -149,7 +151,8 @@ export default function Schedule() {
   if (!days.length)
     return (
       <div className="screen">
-        <Empty emoji="📅" title="日程が未設定です" text="旅行の出発日と帰宅日を設定してください。" />
+        <NavBar title="予定" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} />
+        <Empty icon="calendar" title="日程が未設定です" text="旅行の出発日と帰宅日を設定してください。" />
       </div>
     );
 
@@ -158,18 +161,27 @@ export default function Schedule() {
 
   return (
     <div className="screen">
-      <div className="topbar">
-        <button className="icon-btn" aria-label="概要へ" onClick={() => navigate(`/t/${trip.id}`)}>
-          <Icon name="back" />
-        </button>
-        <div className="title-sm">スケジュール</div>
-        <SyncBadge />
-        <MoreButton />
-      </div>
+      <NavBar
+        title="予定"
+        sub={trip.name}
+        backLabel="概要"
+        onBack={() => navigate(`/t/${trip.id}`)}
+        right={
+          <>
+            <SyncBadge />
+            {!readOnly && dayPlans.length > 1 && (
+              <button className={`icon-btn${outOfOrder ? ' accent' : ''}`} onClick={sortByTime} aria-label="時刻順に並べ替え" title="時刻順に並べ替え">
+                <Icon name="sort" />
+              </button>
+            )}
+          </>
+        }
+      />
+      <ScheduleViewSwitch view="list" />
 
       <div className="day-strip" role="tablist" aria-label="日付">
         {days.map((d, i) => (
-          <button key={d} role="tab" aria-selected={d === date} className={`${d === date ? 'on' : ''}${d === phase.today ? ' today' : ''}`} onClick={() => setDate(d)}>
+          <button key={d} role="tab" aria-selected={d === date} className={`${d === date ? 'on' : ''}${d === phase.today ? ' today' : ''}`} onClick={() => setDate(d)} aria-label={`${i + 1}日目 ${fmtDate(d)}`}>
             <span>{i + 1}日目</span>
             <b>{Number(d.slice(8))}</b>
             <span>{weekday(d)}</span>
@@ -179,18 +191,19 @@ export default function Schedule() {
       </div>
 
       <div className="day-head">
-        <div>
+        <div style={{ minWidth: 0 }}>
           <h2>{fmtDate(date)}</h2>
           <div className="caption">
-            {dayWx && `${weatherLabel(dayWx.code).emoji} ${weatherLabel(dayWx.code).label} ${Math.round(dayWx.max)}°/${Math.round(dayWx.min)}°${dayWx.rain !== null ? ` ☔${dayWx.rain}%` : ''} · `}
+            {dayWx && (
+              <>
+                <Icon name={weatherLabel(dayWx.code).icon} />
+                {weatherLabel(dayWx.code).label} {Math.round(dayWx.max)}°/{Math.round(dayWx.min)}°{dayWx.rain !== null ? ` · 降水${dayWx.rain}%` : ''}
+                <span className="faint">·</span>
+              </>
+            )}
             予定 {dayPlans.length}件{dayCost > 0 && ` · ${fmtMoney(dayCost, trip.localCurrency)}`}
           </div>
         </div>
-        {!readOnly && dayPlans.length > 1 && (
-          <button className={`btn small ${outOfOrder ? 'secondary' : 'plain'}`} onClick={sortByTime} aria-label="時刻順に並べ替え">
-            <Icon name="sort" /> 時刻順
-          </button>
-        )}
       </div>
 
       {bookings.length > 0 && (
@@ -198,7 +211,7 @@ export default function Schedule() {
           {bookings.map((b) => (
             <button key={b.key} className="booking-pill" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
               <span className="t">{b.time || '—'}</span>
-              <span aria-hidden="true">{b.emoji}</span>
+              <Glyph icon={b.icon} color={b.kind.startsWith('flight') ? PLAN_LABEL.flight.color : PLAN_LABEL.hotel.color} />
               <span className="grow ellipsis" style={{ flex: 1 }}>
                 <b>{b.title}</b> <span className="caption">{b.sub}</span>
               </span>
@@ -209,7 +222,7 @@ export default function Schedule() {
 
       {dayPlans.length === 0 ? (
         <div className="card">
-          <Empty emoji="🗓️" title="この日の予定はまだありません" text={readOnly ? '' : '観光・食事・移動などを追加しましょう。'}>
+          <Empty icon="calendar" title="この日の予定はまだありません" text={readOnly ? '' : '観光・食事・移動などを追加しましょう。'}>
             {!readOnly && (
               <button className="btn" onClick={() => setEditing('new')}>
                 <Icon name="plus" /> 予定を追加
@@ -226,7 +239,7 @@ export default function Schedule() {
                 return (
                   <div key={p.id}>
                     {seg && <SegmentLine seg={seg} plans={dayPlans} mapApp={mapApp} />}
-                    {i > 0 && !seg && <div style={{ height: 6 }} />}
+                    {i > 0 && !seg && <div className="seg-gap" />}
                     <PlanCard plan={p} warnings={warnings.filter((w) => w.planId === p.id)} onOpen={() => setEditing(p)} readOnly={readOnly} />
                   </div>
                 );
@@ -235,11 +248,11 @@ export default function Schedule() {
           </SortableContext>
         </DndContext>
       )}
-      {!readOnly && dayPlans.length > 1 && <p className="caption" style={{ textAlign: 'center', marginTop: 12 }}>右端の ⋮⋮ をドラッグして順番を変更できます</p>}
+      {!readOnly && dayPlans.length > 1 && <p className="caption faint" style={{ textAlign: 'center', marginTop: 12 }}>右端のつまみをドラッグして順番を変更</p>}
 
       {outside.length > 0 && (
         <div className="banner warn" style={{ marginTop: 16 }}>
-          <span>⚠️</span>
+          <Icon name="alert" />
           <div className="grow">
             <b>旅行期間外の予定が{outside.length}件あります</b>
             {outside.slice(0, 3).map((p) => (
@@ -253,7 +266,7 @@ export default function Schedule() {
 
       {!readOnly && (
         <button className="fab" aria-label="予定を追加" onClick={() => setEditing('new')}>
-          <Icon name="plus" />
+          <Icon name="plus" stroke={2.25} />
         </button>
       )}
       {editing && <PlanForm plan={editing === 'new' ? undefined : editing} date={date} dayPlans={plans} mapApp={mapApp} onClose={() => setEditing(null)} />}

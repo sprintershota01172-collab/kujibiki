@@ -11,11 +11,11 @@ import { exportTrip } from '../lib/transfer';
 import type { ConflictLog, Role } from '../lib/types';
 import { Empty, Field, Segmented } from '../ui/form';
 import { Icon } from '../ui/Icon';
-import { navigate } from '../ui/router';
 import { LoginForm, useSession } from '../ui/session';
 import { Sheet } from '../ui/Sheet';
 import { errorText, useToast } from '../ui/toast';
-import { MoreButton, openTripEdit, useTripCtx } from './TripShell';
+import { openTripEdit, TripHeader, useTripCtx } from './TripShell';
+import { Glyph } from '../ui/kit';
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'オーナー', editor: '編集できる', viewer: '閲覧のみ' };
 const TABLE_LABEL: Record<string, string> = { trips: '旅行', plans: '予定', flights: 'フライト', hotels: 'ホテル', expenses: '支出', packing: '持ち物', tasks: 'やること', docs: '書類', journal: '記録', attachments: 'ファイル' };
@@ -48,7 +48,7 @@ function Conflicts() {
   return (
     <>
       <div className="section-title">
-        ⚠️ 同時編集の記録（{list.length}）
+        <span>同時編集の記録（{list.length}）</span>
         <button onClick={() => void db.conflicts.where('tripId').equals(trip.id).delete()}>すべて確認済み</button>
       </div>
       <div className="list">
@@ -125,7 +125,7 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
         </div>
       ) : (
         <div className="form">
-          <div className="banner ok"><span>✅</span><div className="grow">招待リンクを作成しました（14日間・1回限り有効）。LINEやメールで送ってください。</div></div>
+          <div className="banner ok"><Icon name="checkcircle" /><div className="grow">招待リンクを作成しました（14日間・1回限り有効）。LINEやメールで送ってください。</div></div>
           <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} aria-label="招待リンク" />
           <button className="btn" onClick={send}><Icon name="share" /> 送る</button>
           <button className="btn secondary" onClick={async () => { await navigator.clipboard?.writeText(link); toast.show('コピーしました'); }}><Icon name="copy" /> コピー</button>
@@ -170,19 +170,21 @@ function Members() {
   return (
     <>
       <div className="section-title">
-        👥 メンバー {isOwner && <button onClick={() => setInvite(true)}>招待</button>}
+        <span>メンバー</span>
+        {isOwner && <button onClick={() => setInvite(true)}>招待</button>}
       </div>
       <div className="list">
         {err && <div className="row"><span className="sub" style={{ color: 'var(--danger)' }}>{err}</span><button className="btn small secondary" onClick={load}>再読み込み</button></div>}
         {!members && !err && <div className="row"><span className="spinner" /></div>}
         {members?.map((m) => (
           <div key={m.user_id} className="row">
+            <span className="avatar" style={{ background: 'var(--text3)' }}>{(m.display_name || m.email).slice(0, 1).toUpperCase()}</span>
             <div className="grow">
               <div className="label">{m.display_name || m.email.split('@')[0]}</div>
               <div className="sub">{m.email}</div>
             </div>
             {isOwner && m.role !== 'owner' ? (
-              <select className="select" style={{ width: 'auto', minHeight: 36 }} value={m.role} aria-label="権限" onChange={(e) => change(m, e.target.value as 'editor' | 'viewer' | 'remove')}>
+              <select className="select" style={{ width: 'auto', minHeight: 34, fontSize: 14, padding: '6px 30px 6px 10px' }} value={m.role} aria-label="権限" onChange={(e) => change(m, e.target.value as 'editor' | 'viewer' | 'remove')}>
                 <option value="editor">編集できる</option>
                 <option value="viewer">閲覧のみ</option>
                 <option value="remove">外す</option>
@@ -194,7 +196,7 @@ function Members() {
         ))}
         {isOwner && (
           <button className="row" style={{ color: 'var(--accent)' }} onClick={() => setInvite(true)}>
-            <Icon name="plus" size={20} /> <span className="label">メンバーを招待</span>
+            <Icon name="plus" size={20} /> <span className="label" style={{ color: 'var(--accent)' }}>メンバーを招待</span>
           </button>
         )}
       </div>
@@ -251,9 +253,10 @@ function CloudSection() {
   return (
     <>
       <Members />
-      <div className="section-title">🔄 同期</div>
+      <div className="section-title">同期</div>
       <div className="list">
         <div className="row">
+          <span className={`dot-status ${status.state === 'idle' ? 'ok' : status.state === 'error' ? 'danger' : status.state === 'syncing' ? 'accent' : 'warn'}`} />
           <div className="grow">
             <div className="label">{stateText[status.state]}</div>
             <div className="sub">
@@ -273,8 +276,7 @@ function CloudSection() {
           </div>
         </div>
         <button
-          className="row"
-          style={{ color: 'var(--danger)' }}
+          className="row danger"
           onClick={async () => {
             if (!window.confirm('この端末での同期を停止しますか？（データはこの端末に残り、クラウド上の旅行やほかのメンバーには影響しません）')) return;
             await stopSharingLocal(trip.id);
@@ -291,36 +293,34 @@ export default function Share() {
   const { trip } = useTripCtx();
   const toast = useToast();
   return (
-    <div className="screen no-tab">
-      <div className="topbar">
-        <button className="icon-btn" aria-label="概要へ" onClick={() => navigate(`/t/${trip.id}`)}>
-          <Icon name="back" />
-        </button>
-        <div className="title-sm">共有・メンバー</div>
-        <MoreButton />
-      </div>
+    <div className="screen">
+      <TripHeader title="共有・メンバー" />
 
-      <div className="section-title">
-        🧑‍🤝‍🧑 旅のメンバー <button onClick={openTripEdit}>編集</button>
+      <div className="section-title" style={{ marginTop: 8 }}>
+        <span>旅のメンバー</span>
+        <button onClick={openTripEdit}>編集</button>
       </div>
       <div className="card">
         {trip.travelers.length === 0 ? (
-          <Empty emoji="🧑‍🤝‍🧑" title="メンバーが未登録です" text="割り勘・精算や持ち物の担当に使います。" />
+          <Empty icon="users" title="メンバーが未登録です" text="割り勘・精算や持ち物の担当に使います。" />
         ) : (
-          <div className="chips">
+          <div className="hstack wrap" style={{ gap: 8 }}>
             {trip.travelers.map((t) => (
-              <span key={t.id} className="chip on" style={{ background: t.color, borderColor: t.color, color: '#fff' }}>{t.name}</span>
+              <span key={t.id} className="person-chip">
+                <span className="avatar sm" style={{ background: t.color }}>{t.name.slice(0, 1)}</span>
+                {t.name}
+              </span>
             ))}
           </div>
         )}
-        <p className="caption" style={{ marginTop: 8 }}>アプリのアカウントを持っていない同行者も登録できます。</p>
+        <p className="caption" style={{ margin: '10px 0 0' }}>アプリのアカウントを持っていない同行者も登録できます。</p>
       </div>
 
-      <div className="section-title">☁️ クラウド共有</div>
+      <div className="section-title">クラウド共有</div>
       <CloudSection />
       <Conflicts />
 
-      <div className="section-title">📦 ファイルで共有・バックアップ</div>
+      <div className="section-title">ファイルで共有・バックアップ</div>
       <div className="list">
         <button
           className="row indent"
@@ -335,7 +335,7 @@ export default function Share() {
             }
           }}
         >
-          <span className="row-icon" style={{ background: 'var(--accent)' }}><Icon name="download" /></span>
+          <Glyph icon="download" color="#2d5be3" />
           <div className="grow">
             <div className="label">旅行を書き出す</div>
             <div className="sub">予定・予約・支出・写真を1つのファイルに（暗号化保管庫は含みません）</div>

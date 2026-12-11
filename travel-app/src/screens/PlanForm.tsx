@@ -138,16 +138,16 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
               </button>
             )}
             <button className={`btn small ${d.visited ? '' : 'plain'}`} disabled={readOnly} onClick={async () => { const v = !d.visited; setD((x) => ({ ...x, visited: v })); await updateRecord('plans', plan.id, { visited: v }); }}>
-              {d.visited ? '✓ 訪問済' : '訪問済にする'}
+              <Icon name={d.visited ? 'checkcircle' : 'check'} /> 訪問済み
             </button>
             <button className={`btn small ${d.favorite ? '' : 'plain'}`} disabled={readOnly} onClick={async () => { const v = !d.favorite; setD((x) => ({ ...x, favorite: v })); await updateRecord('plans', plan.id, { favorite: v }); }}>
-              {d.favorite ? '★ お気に入り' : '☆ お気に入り'}
+              <Icon name="star" fill={d.favorite} /> お気に入り
             </button>
           </div>
         )}
         {plan && mapLink && (
           <a href={mapLink} target="_blank" rel="noopener noreferrer" className="caption">
-            地図アプリで場所を開く ↗
+            地図アプリで場所を開く <Icon name="external" size={12} />
           </a>
         )}
         <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, display: 'contents' }}>
@@ -155,15 +155,15 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
             <div className="type-grid" role="radiogroup" aria-label="予定の種類">
               {PLAN_TYPES.map((t) => (
                 <button key={t} type="button" role="radio" aria-checked={d.type === t} className={d.type === t ? 'on' : ''} onClick={() => set('type', t)}>
-                  <span className="e" aria-hidden="true">{PLAN_LABEL[t].emoji}</span>
-                  {PLAN_LABEL[t].label}
+                  <Icon name={PLAN_LABEL[t].icon} />
+                  {t === 'shopping' ? '買い物' : PLAN_LABEL[t].label}
                 </button>
               ))}
             </div>
           </Field>
           {(d.type === 'flight' || d.type === 'hotel') && !plan && (
             <div className="banner info">
-              <span>💡</span>
+              <Icon name="info" />
               <div className="grow">便名・座席やチェックイン情報などの詳細は「予約」タブに登録すると、ダッシュボードと通知にも反映されます。</div>
             </div>
           )}
@@ -180,7 +180,7 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
               {!eachDate(trip.startDate, trip.endDate).includes(d.date) && <option value={d.date}>{fmtDateShort(d.date)}</option>}
             </select>
           </Field>
-          <div className="row3">
+          <div className="row3 row-time">
             <Field label="開始" error={errors.startTime} htmlFor="pf-start">
               <input id="pf-start" type="time" className="input" value={d.startTime} onChange={(e) => set('startTime', e.target.value)} />
             </Field>
@@ -223,7 +223,7 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
               </Field>
               {safeUrl(d.url) && (
                 <a href={safeUrl(d.url)!} target="_blank" rel="noopener noreferrer" className="caption">
-                  リンクを開く ↗
+                  リンクを開く <Icon name="external" size={12} />
                 </a>
               )}
               <Field label="注意事項" htmlFor="pf-caution">

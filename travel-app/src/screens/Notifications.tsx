@@ -5,14 +5,16 @@ import { shareOrDownload } from '../lib/files';
 import { getPrefs, notificationSupported, remindersForTrip, requestPermission } from '../lib/notifier';
 import { buildIcs, REMINDER_LABEL, type NotifyPrefs, type Reminder, type ReminderType } from '../lib/reminders';
 import { Empty, Toggle, ToggleRow } from '../ui/form';
-import { Icon } from '../ui/Icon';
-import { navigate } from '../ui/router';
+import { Icon, type IconName } from '../ui/Icon';
 import { errorText, useToast } from '../ui/toast';
-import { MoreButton, useTripCtx } from './TripShell';
+import { TripHeader, useTripCtx } from './TripShell';
+import { Glyph } from '../ui/kit';
 
 const LEADS = [10, 15, 30, 60, 90, 120, 180, 240, 1440];
 const leadLabel = (m: number) => (m >= 1440 ? `${m / 1440}日前` : m >= 60 ? `${m / 60}時間前` : `${m}分前`);
-const ICON: Record<ReminderType, string> = { departure: '🧳', flight: '✈️', checkin: '🏨', plan: '📍', packing: '✅', booking: '📝' };
+const ICON: Record<ReminderType, [IconName, string]> = { departure: ['suitcase', '#2F9461'], flight: ['plane', '#3366D6'], checkin: ['bed', '#8452C2'], plan: ['pin', '#D0435C'], packing: ['checklist', '#1E8A9C'], booking: ['note', '#D07A1F'] };
+/** 通知タイトル先頭の絵文字（端末通知用）は画面上では表示しない */
+const plainTitle = (t: string) => t.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
 
 function isStandalone() {
   return window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -73,18 +75,12 @@ export default function Notifications() {
   const upcoming = list.filter((r) => r.at >= now).sort((a, b) => a.at - b.at);
 
   return (
-    <div className="screen no-tab">
-      <div className="topbar">
-        <button className="icon-btn" aria-label="概要へ" onClick={() => navigate(`/t/${trip.id}`)}>
-          <Icon name="back" />
-        </button>
-        <div className="title-sm">通知</div>
-        <MoreButton />
-      </div>
+    <div className="screen">
+      <TripHeader title="通知" />
 
-      <div className="section-title">📅 確実に通知を受け取る</div>
+      <div className="section-title" style={{ marginTop: 8 }}>確実に通知を受け取る</div>
       <div className="card">
-        <p style={{ margin: '0 0 10px', lineHeight: 1.55 }}>
+        <p style={{ margin: '0 0 12px', lineHeight: 1.6, fontSize: 14 }}>
           フライト・チェックイン・予定のリマインダーをカレンダーに登録すると、アプリを閉じていても<b>iPhoneのカレンダーが通知</b>します。予定を変更したら、もう一度書き出してください。
         </p>
         <button className="btn" onClick={exportIcs}>
@@ -92,7 +88,7 @@ export default function Notifications() {
         </button>
       </div>
 
-      <div className="section-title">🔔 アプリの通知</div>
+      <div className="section-title">アプリの通知</div>
       <div className="list">
         {perm === 'unsupported' ? (
           <div className="row">
@@ -103,36 +99,36 @@ export default function Notifications() {
             </div>
           </div>
         ) : perm !== 'granted' ? (
-          <button className="row" style={{ color: 'var(--accent)' }} onClick={ask}>
-            <Icon name="bell" size={20} />
+          <button className="row" onClick={ask}>
+            <Glyph icon="bell" color="#2d5be3" />
             <div className="grow">
-              <div className="label">通知を許可する</div>
+              <div className="label" style={{ color: 'var(--accent)' }}>通知を許可する</div>
               <div className="sub">{perm === 'denied' ? '拒否されています。端末の設定 → 通知 から許可してください' : 'アプリを開いている間・バックグラウンド復帰時に通知します'}</div>
             </div>
           </button>
         ) : (
           <>
             <ToggleRow label="端末の通知を使う" sub="オフの場合はアプリ内のお知らせのみ" checked={system} onChange={(v) => { setSystem(v); void setKV('systemNotify', v); }} />
-            <button className="row" onClick={test} style={{ color: 'var(--accent)' }}>
-              <span className="label">テスト通知を送る</span>
+            <button className="row" onClick={test}>
+              <span className="label" style={{ color: 'var(--accent)' }}>テスト通知を送る</span>
             </button>
           </>
         )}
       </div>
       <p className="list-footer">Webアプリはサーバーからのプッシュなしでは、完全に閉じている間に通知できません。閉じている間の通知はカレンダー連携をご利用ください。起動時には見逃した通知（12時間以内）をお知らせします。</p>
 
-      <div className="section-title">⚙️ 通知の種類</div>
+      <div className="section-title">通知の種類</div>
       <div className="list">
         {prefs &&
           (Object.keys(REMINDER_LABEL) as ReminderType[]).map((t) => (
             <div key={t} className="row" style={{ flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 20 }}>{ICON[t]}</span>
+              <Glyph icon={ICON[t][0]} color={ICON[t][1]} />
               <div className="grow">
                 <div className="label">{REMINDER_LABEL[t].label}</div>
                 <div className="sub">{REMINDER_LABEL[t].desc}</div>
               </div>
               {REMINDER_LABEL[t].lead && prefs[t].on && (
-                <select className="select" style={{ width: 'auto', minHeight: 36 }} aria-label={`${REMINDER_LABEL[t].label}の通知タイミング`} value={prefs[t].leadMin} onChange={(e) => void update(t, { leadMin: Number(e.target.value) })}>
+                <select className="select" style={{ width: 'auto', minHeight: 34, fontSize: 14, padding: '6px 30px 6px 10px' }} aria-label={`${REMINDER_LABEL[t].label}の通知タイミング`} value={prefs[t].leadMin} onChange={(e) => void update(t, { leadMin: Number(e.target.value) })}>
                   {LEADS.map((m) => <option key={m} value={m}>{leadLabel(m)}</option>)}
                 </select>
               )}
@@ -142,16 +138,16 @@ export default function Notifications() {
       </div>
       <p className="list-footer">通知の設定はこの端末のすべての旅行に適用されます。</p>
 
-      <div className="section-title">🗓️ 予定されている通知（{upcoming.length}）</div>
+      <div className="section-title">予定されている通知（{upcoming.length}）</div>
       {upcoming.length === 0 ? (
-        <div className="card"><Empty emoji="🔕" title="予定されている通知はありません" text="フライト・ホテル・時刻つきの予定を登録すると表示されます。" /></div>
+        <div className="card"><Empty icon="bell" title="予定されている通知はありません" text="フライト・ホテル・時刻つきの予定を登録すると表示されます。" /></div>
       ) : (
         <div className="list">
           {upcoming.slice(0, 50).map((r) => (
             <div key={r.id} className="row">
-              <span style={{ fontSize: 20 }}>{ICON[r.type]}</span>
+              <Glyph icon={ICON[r.type][0]} color={ICON[r.type][1]} />
               <div className="grow">
-                <div className="label">{r.title}</div>
+                <div className="label">{plainTitle(r.title)}</div>
                 <div className="sub">{fmtDateTime(r.at)}（この端末の時刻）· {r.body}</div>
               </div>
             </div>

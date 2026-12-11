@@ -14,7 +14,8 @@ import { Icon } from '../ui/Icon';
 import { navigate } from '../ui/router';
 import { Sheet } from '../ui/Sheet';
 import { errorText, useToast } from '../ui/toast';
-import { MoreButton, SyncBadge, useTripCtx } from './TripShell';
+import { SyncBadge, useTripCtx } from './TripShell';
+import { Glyph, NavBar } from '../ui/kit';
 
 function ExpenseForm({ expense, onClose }: { expense?: Expense; onClose: () => void }) {
   const { trip, readOnly } = useTripCtx();
@@ -124,7 +125,7 @@ function ExpenseForm({ expense, onClose }: { expense?: Expense; onClose: () => v
         )}
         {home !== null && !isHome && (
           <div className="banner info">
-            <span>💱</span>
+            <Icon name="sync" />
             <div className="grow">
               {fmtMoney(amt!, d.currency)} ≒ <b style={{ display: 'inline' }}>{fmtMoney(home, trip.homeCurrency)}</b>
             </div>
@@ -137,7 +138,7 @@ function ExpenseForm({ expense, onClose }: { expense?: Expense; onClose: () => v
           <div className="type-grid" role="radiogroup" aria-label="カテゴリ">
             {EXPENSE_CATEGORIES.map((c) => (
               <button key={c} type="button" role="radio" aria-checked={d.category === c} className={d.category === c ? 'on' : ''} onClick={() => set('category', c)}>
-                <span className="e" aria-hidden="true">{EXPENSE_LABEL[c].emoji}</span>
+                <Icon name={EXPENSE_LABEL[c].icon} />
                 {EXPENSE_LABEL[c].label.replace('・アクティビティ', '')}
               </button>
             ))}
@@ -271,22 +272,21 @@ export default function Budget() {
 
   return (
     <div className="screen">
-      <div className="topbar">
-        <button className="icon-btn" aria-label="概要へ" onClick={() => navigate(`/t/${trip.id}`)}>
-          <Icon name="back" />
-        </button>
-        <div className="title-sm">お金</div>
-        <SyncBadge />
-        <MoreButton />
-      </div>
+      <NavBar title="お金" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<SyncBadge />} />
 
-      <div className="card">
+      <div className="card money-card">
         <div className="hstack" style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div className="caption">{trip.budget > 0 ? '残り予算' : '合計（確定＋予定）'}</div>
-            <div style={{ fontSize: 32, fontWeight: 800, color: trip.budget > 0 && s.remaining < 0 ? 'var(--danger)' : undefined }}>{fmtMoney(trip.budget > 0 ? s.remaining : used, H)}</div>
+            <div className="money-big" style={{ color: trip.budget > 0 && s.remaining < 0 ? 'var(--danger)' : undefined }}>{fmtMoney(trip.budget > 0 ? s.remaining : used, H)}</div>
           </div>
-          {trip.budget > 0 && <div className="caption" style={{ textAlign: 'right' }}>予算 {fmtMoney(trip.budget, H)}<br />{Math.round((used / trip.budget) * 100)}% 使用</div>}
+          {trip.budget > 0 && (
+            <div className="caption" style={{ textAlign: 'right', flex: 'none' }}>
+              予算 {fmtMoney(trip.budget, H)}
+              <br />
+              <b style={{ color: used > trip.budget ? 'var(--danger)' : 'var(--text)' }}>{Math.round((used / trip.budget) * 100)}%</b> 使用
+            </div>
+          )}
         </div>
         {used > 0 && (
           <div className="stackbar" style={{ marginTop: 12 }} aria-label="カテゴリ別の内訳">
@@ -296,20 +296,20 @@ export default function Budget() {
             })}
           </div>
         )}
-        <div className="grid3" style={{ marginTop: 12 }}>
-          <div><div className="caption">確定</div><b>{fmtMoney(s.confirmed, H)}</b></div>
-          <div><div className="caption">予定</div><b>{fmtMoney(s.planned, H)}</b></div>
-          <div><div className="caption">未払い</div><b style={{ color: s.unpaid > 0 ? 'var(--warn)' : undefined }}>{fmtMoney(s.unpaid, H)}</b></div>
+        <div className="money-facts">
+          <div><span>確定</span><b>{fmtMoney(s.confirmed, H)}</b></div>
+          <div><span>予定</span><b>{fmtMoney(s.planned, H)}</b></div>
+          <div><span>未払い</span><b style={{ color: s.unpaid > 0 ? 'var(--warn)' : undefined }}>{fmtMoney(s.unpaid, H)}</b></div>
         </div>
       </div>
       {noRate.length > 0 && (
         <div className="banner warn" style={{ marginTop: 12 }}>
-          <span>💱</span>
+          <Icon name="alert" />
           <div className="grow">為替レート未設定の支出が{noRate.length}件あります（円換算に含まれていません）。タップしてレートを入力してください。</div>
         </div>
       )}
 
-      <div style={{ margin: '14px 0 10px' }}>
+      <div style={{ margin: '16px 0 10px' }}>
         <Segmented value={tab} onChange={setTab} options={[{ value: 'list', label: '支出' }, { value: 'category', label: 'カテゴリ' }, { value: 'settle', label: '精算' }]} label="表示" />
       </div>
 
@@ -324,31 +324,32 @@ export default function Budget() {
           </div>
           {byDate.length === 0 ? (
             <div className="card">
-              <Empty emoji="🧾" title="支出はまだありません" text="現地通貨で入力すると自動で円換算されます。">
+              <Empty icon="receipt" title="支出はまだありません" text="現地通貨で入力すると自動で円換算されます。">
                 {!readOnly && <button className="btn" onClick={() => setEditing('new')}><Icon name="plus" /> 支出を追加</button>}
               </Empty>
             </div>
           ) : (
             byDate.map(([date, list]) => (
               <div key={date}>
-                <div className="list-header">
-                  {fmtDate(date)} · {fmtMoney(list.reduce((a, e) => a + e.amountHome, 0), H)}
+                <div className="list-header" style={{ justifyContent: 'space-between' }}>
+                  <span>{fmtDate(date)}</span>
+                  <span className="tnum" style={{ fontWeight: 500 }}>{fmtMoney(list.reduce((a, e) => a + e.amountHome, 0), H)}</span>
                 </div>
                 <div className="list">
                   {list.map((e) => (
                     <button key={e.id} className="row indent" onClick={() => setEditing(e)}>
-                      <span className="row-icon" style={{ background: EXPENSE_LABEL[e.category].color }}>{EXPENSE_LABEL[e.category].emoji}</span>
+                      <Glyph icon={EXPENSE_LABEL[e.category].icon} color={EXPENSE_LABEL[e.category].color} />
                       <div className="grow">
                         <div className="label ellipsis">{e.title}</div>
-                        <div className="sub">
-                          {e.paidBy ? `${name(e.paidBy)}が支払い` : ''}
-                          {e.status === 'planned' && <span className="badge" style={{ marginLeft: 4 }}>予定</span>}
-                          {!e.paid && <span className="badge warn" style={{ marginLeft: 4 }}>未払い</span>}
-                          {e.receiptIds.length > 0 && ' 🧾'}
+                        <div className="sub hstack" style={{ gap: 4 }}>
+                          <span className="ellipsis">{e.paidBy ? `${name(e.paidBy)}が支払い` : EXPENSE_LABEL[e.category].label}</span>
+                          {e.status === 'planned' && <span className="badge">予定</span>}
+                          {!e.paid && <span className="badge warn">未払い</span>}
+                          {e.receiptIds.length > 0 && <Icon name="receipt" size={13} />}
                         </div>
                       </div>
                       <div className="value">
-                        <div style={{ color: 'var(--text)', fontWeight: 600 }}>{fmtMoney(e.amount, e.currency)}</div>
+                        <div className="tnum" style={{ color: 'var(--text)', fontWeight: 600 }}>{fmtMoney(e.amount, e.currency)}</div>
                         {e.currency !== H && <div className="caption">{e.rate > 0 ? `≒${fmtMoney(e.amountHome, H)}` : 'レート未設定'}</div>}
                       </div>
                     </button>
@@ -368,11 +369,11 @@ export default function Budget() {
             const pct = b > 0 ? Math.min(100, (v / b) * 100) : 0;
             return (
               <button key={c} className="row indent" disabled={readOnly} onClick={() => setCatEdit(c)} style={{ flexWrap: 'wrap' }}>
-                <span className="row-icon" style={{ background: EXPENSE_LABEL[c].color }}>{EXPENSE_LABEL[c].emoji}</span>
+                <Glyph icon={EXPENSE_LABEL[c].icon} color={EXPENSE_LABEL[c].color} />
                 <div className="grow">
                   <div className="hstack" style={{ justifyContent: 'space-between' }}>
                     <span className="label">{EXPENSE_LABEL[c].label}</span>
-                    <b>{fmtMoney(v, H)}</b>
+                    <b className="tnum" style={{ fontWeight: 600 }}>{fmtMoney(v, H)}</b>
                   </div>
                   {b > 0 ? (
                     <>
@@ -401,7 +402,7 @@ export default function Budget() {
               <div className="list">
                 {st.balances.map((b) => (
                   <div key={b.travelerId} className="row">
-                    <span className="row-icon" style={{ background: trip.travelers.find((t) => t.id === b.travelerId)?.color, borderRadius: 16 }}>{name(b.travelerId).slice(0, 1)}</span>
+                    <span className="avatar" style={{ background: trip.travelers.find((t) => t.id === b.travelerId)?.color }}>{name(b.travelerId).slice(0, 1)}</span>
                     <div className="grow">
                       <div className="label">{name(b.travelerId)}</div>
                       <div className="sub">支払 {fmtMoney(b.paid, H)} · 負担 {fmtMoney(b.owed, H)}</div>
@@ -413,12 +414,13 @@ export default function Budget() {
               <div className="list-header">精算方法</div>
               <div className="list">
                 {st.transfers.length === 0 ? (
-                  <div className="row"><span className="muted">精算は不要です 🎉</span></div>
+                  <div className="row"><Icon name="checkcircle" size={18} /><span className="muted">精算は不要です</span></div>
                 ) : (
                   st.transfers.map((t, i) => (
                     <div key={i} className="row">
-                      <div className="grow label">{name(t.from)} → {name(t.to)}</div>
-                      <b>{fmtMoney(t.amount, H)}</b>
+                      <span className="avatar sm" style={{ background: trip.travelers.find((x) => x.id === t.from)?.color }}>{name(t.from).slice(0, 1)}</span>
+                      <div className="grow label hstack" style={{ gap: 6 }}>{name(t.from)} <Icon name="arrow" size={14} /> {name(t.to)}</div>
+                      <b className="tnum">{fmtMoney(t.amount, H)}</b>
                     </div>
                   ))
                 )}
@@ -452,7 +454,7 @@ export default function Budget() {
 
       {!readOnly && (
         <button className="fab" aria-label="支出を追加" onClick={() => setEditing('new')}>
-          <Icon name="plus" />
+          <Icon name="plus" stroke={2.25} />
         </button>
       )}
       {editing && <ExpenseForm expense={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}

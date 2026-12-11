@@ -13,11 +13,12 @@ import { deleteEntry, hasVault, isUnlocked, lock, readEntry, readFile, resetVaul
 import { AttachmentField, FileViewer } from '../ui/attachments';
 import { Empty, Field, ToggleRow } from '../ui/form';
 import { useTripRows } from '../ui/hooks';
-import { Icon } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { navigate, useRoute } from '../ui/router';
 import { Sheet } from '../ui/Sheet';
 import { errorText, useToast } from '../ui/toast';
-import { MoreButton, SyncBadge, useTripCtx } from './TripShell';
+import { SyncBadge, TripHeader, useTripCtx } from './TripShell';
+import { Glyph } from '../ui/kit';
 
 function DocSheet({ doc, onClose }: { doc?: TravelDoc; onClose: () => void }) {
   const { trip, readOnly } = useTripCtx();
@@ -42,7 +43,7 @@ function DocSheet({ doc, onClose }: { doc?: TravelDoc; onClose: () => void }) {
         <div className="stack" style={{ marginBottom: 16 }}>
           {doc.attachmentIds.map((id, i) => (
             <button key={id} className="btn secondary" onClick={() => setViewing(id)}>
-              📄 ファイル{doc.attachmentIds.length > 1 ? ` ${i + 1}` : ''}を表示
+              <Icon name="eye" /> ファイル{doc.attachmentIds.length > 1 ? ` ${i + 1}` : ''}を表示
             </button>
           ))}
         </div>
@@ -50,7 +51,7 @@ function DocSheet({ doc, onClose }: { doc?: TravelDoc; onClose: () => void }) {
       <fieldset disabled={readOnly} className="form" style={{ border: 0, padding: 0, margin: 0 }}>
         <Field label="種類" htmlFor="dc-type">
           <select id="dc-type" className="select" value={d.type} onChange={(e) => setD({ ...d, type: e.target.value as DocType, title: d.title || DOC_LABEL[e.target.value as DocType].label })}>
-            {DOC_TYPES.map((t) => <option key={t} value={t}>{DOC_LABEL[t].emoji} {DOC_LABEL[t].label}</option>)}
+            {DOC_TYPES.map((t) => <option key={t} value={t}>{DOC_LABEL[t].label}</option>)}
           </select>
         </Field>
         <Field label="タイトル" error={err} htmlFor="dc-title">
@@ -77,23 +78,23 @@ function DocSheet({ doc, onClose }: { doc?: TravelDoc; onClose: () => void }) {
   );
 }
 
-const VAULT_KINDS: Record<VaultEntry['kind'], { label: string; emoji: string; fields: [string, string, string?][] }> = {
+const VAULT_KINDS: Record<VaultEntry['kind'], { label: string; icon: IconName; fields: [string, string, string?][] }> = {
   passport: {
     label: 'パスポート',
-    emoji: '🛂',
+    icon: 'passport',
     fields: [['name', '氏名（ローマ字）'], ['number', '旅券番号'], ['nationality', '国籍'], ['birth', '生年月日', 'date'], ['issued', '発行年月日', 'date'], ['expiry', '有効期間満了日', 'date'], ['note', 'メモ']],
   },
   insurance: {
     label: '海外旅行保険',
-    emoji: '🛡️',
+    icon: 'shield',
     fields: [['company', '保険会社'], ['policy', '証券番号'], ['emergency', '緊急連絡先（電話）'], ['coverage', '補償内容'], ['note', 'メモ']],
   },
   card: {
     label: 'カード紛失時の連絡先',
-    emoji: '💳',
+    icon: 'card',
     fields: [['issuer', 'カード会社'], ['last4', '下4桁（全番号は保存しないでください）'], ['phone', '紛失・盗難の連絡先'], ['note', 'メモ']],
   },
-  other: { label: 'その他の重要情報', emoji: '🔐', fields: [['title', 'タイトル'], ['note', '内容']] },
+  other: { label: 'その他の重要情報', icon: 'lock', fields: [['title', 'タイトル'], ['note', '内容']] },
 };
 
 function PinSheet({ mode, onClose }: { mode: 'setup' | 'unlock'; onClose: () => void }) {
@@ -128,7 +129,7 @@ function PinSheet({ mode, onClose }: { mode: 'setup' | 'unlock'; onClose: () => 
       <form className="form" onSubmit={submit}>
         {mode === 'setup' && (
           <div className="banner info">
-            <span>🔐</span>
+            <Icon name="lock" />
             <div className="grow">パスポート情報などをこのPINで暗号化（AES-256）し、<b style={{ display: 'inline' }}>この端末の中だけ</b>に保存します。クラウドには送信されません。PINを忘れると復元できません。</div>
           </div>
         )}
@@ -222,14 +223,14 @@ function VaultEntrySheet({ id, kind, onClose }: { id?: string; kind: VaultEntry[
   const expiry = fields.expiry;
   const sixMonths = trip.endDate && isValidDate(trip.endDate) ? addMonths(trip.endDate, 6) : '';
   return (
-    <Sheet title={`${def.emoji} ${def.label}`} onClose={onClose} full action={<button className="text-btn bold" onClick={save}>保存</button>}>
+    <Sheet title={def.label} onClose={onClose} full action={<button className="text-btn bold" onClick={save}>保存</button>}>
       {!loaded ? (
         <span className="spinner" />
       ) : (
         <div className="form">
           {kind === 'passport' && expiry && isValidDate(expiry) && sixMonths && expiry < sixMonths && (
             <div className="banner danger">
-              <span>⚠️</span>
+              <Icon name="alert" />
               <div className="grow">有効期限（{fmtDateShort(expiry)}）が帰国日から6か月未満です。渡航先の入国条件を確認してください。</div>
             </div>
           )}
@@ -278,13 +279,13 @@ function Vault() {
   return (
     <>
       <div className="section-title">
-        🔐 暗号化保管庫
+        <span>暗号化保管庫</span>
         {unlocked && <button onClick={lock}>ロック</button>}
       </div>
       <div className="list">
         {!exists ? (
           <button className="row indent" onClick={() => setPin('setup')}>
-            <span className="row-icon" style={{ background: '#1c1c1e' }}><Icon name="lock" /></span>
+            <Glyph icon="lock" color="#4b5563" />
             <div className="grow">
               <div className="label">PINを設定して使い始める</div>
               <div className="sub">パスポート・保険証券などを暗号化して端末内に保存</div>
@@ -293,7 +294,7 @@ function Vault() {
           </button>
         ) : !unlocked ? (
           <button className="row indent" onClick={() => setPin('unlock')}>
-            <span className="row-icon" style={{ background: '#1c1c1e' }}><Icon name="lock" /></span>
+            <Glyph icon="lock" color="#4b5563" />
             <div className="grow">
               <div className="label">ロック中（{entries.length}件）</div>
               <div className="sub">タップしてPINで解除</div>
@@ -304,7 +305,7 @@ function Vault() {
           <>
             {entries.map((e) => (
               <button key={e.id} className="row indent" onClick={() => setOpen({ id: e.id, kind: e.kind })}>
-                <span className="row-icon" style={{ background: 'var(--fill2)' }}>{VAULT_KINDS[e.kind].emoji}</span>
+                <Glyph icon={VAULT_KINDS[e.kind].icon} />
                 <div className="grow">
                   <div className="label">{e.label}</div>
                   <div className="sub">{e.tripId ? 'この旅行のみ' : 'すべての旅行'}{e.fileCt ? ' · 画像あり' : ''}</div>
@@ -313,7 +314,7 @@ function Vault() {
               </button>
             ))}
             <button className="row" onClick={() => setAdding(true)} style={{ color: 'var(--accent)' }}>
-              <Icon name="plus" size={20} /> <span className="label">重要情報を追加</span>
+              <Icon name="plus" size={20} /> <span className="label" style={{ color: 'var(--accent)' }}>重要情報を追加</span>
             </button>
           </>
         )}
@@ -325,8 +326,9 @@ function Vault() {
           <div className="list">
             {(Object.keys(VAULT_KINDS) as VaultEntry['kind'][]).map((k) => (
               <button key={k} className="row indent" onClick={() => { setAdding(false); setOpen({ kind: k }); }}>
-                <span className="row-icon" style={{ background: 'var(--fill2)' }}>{VAULT_KINDS[k].emoji}</span>
+                <Glyph icon={VAULT_KINDS[k].icon} />
                 <div className="grow label">{VAULT_KINDS[k].label}</div>
+                <span className="chev"><Icon name="chev" /></span>
               </button>
             ))}
           </div>
@@ -358,20 +360,14 @@ export default function Documents() {
   const sorted = [...docs].sort((a, b) => Number(b.pinned) - Number(a.pinned) || DOC_TYPES.indexOf(a.type) - DOC_TYPES.indexOf(b.type));
   return (
     <div className="screen">
-      <div className="topbar">
-        <button className="icon-btn" aria-label="概要へ" onClick={() => navigate(`/t/${trip.id}`)}>
-          <Icon name="back" />
-        </button>
-        <div className="title-sm">書類</div>
-        <SyncBadge />
-        <MoreButton />
-      </div>
-      <div className="section-title">
-        🗂️ 旅行書類 {!readOnly && <button onClick={() => setOpen('new')}>追加</button>}
+      <TripHeader title="書類" right={<SyncBadge />} />
+      <div className="section-title" style={{ marginTop: 8 }}>
+        <span>旅行書類</span>
+        {!readOnly && <button onClick={() => setOpen('new')}>追加</button>}
       </div>
       {sorted.length === 0 ? (
         <div className="card">
-          <Empty emoji="🗂️" title="書類はまだありません" text="eチケット・予約確認書・保険・入国書類などを保存して、旅行中すぐに表示できます。">
+          <Empty icon="folder" title="書類はまだありません" text="eチケット・予約確認書・保険・入国書類などを保存して、旅行中すぐに表示できます。">
             {!readOnly && <button className="btn" onClick={() => setOpen('new')}><Icon name="plus" /> 書類を追加</button>}
           </Empty>
         </div>
@@ -379,10 +375,10 @@ export default function Documents() {
         <div className="list">
           {sorted.map((d) => (
             <div key={d.id} className="row indent">
-              <span className="row-icon" style={{ background: 'var(--fill2)' }}>{DOC_LABEL[d.type].emoji}</span>
+              <Glyph icon={DOC_LABEL[d.type].icon} />
               <button className="grow" style={{ textAlign: 'left', minHeight: 44 }} onClick={() => setOpen(d)}>
-                <div className="label ellipsis">{d.pinned && '📌 '}{d.title}</div>
-                <div className="sub">{DOC_LABEL[d.type].label} · ファイル{d.attachmentIds.length}件</div>
+                <div className="label ellipsis">{d.title}</div>
+                <div className="sub">{d.pinned && <span className="badge accent" style={{ marginRight: 6, height: 18 }}>すぐ見る</span>}{DOC_LABEL[d.type].label} · ファイル{d.attachmentIds.length}件</div>
               </button>
               {d.attachmentIds.length > 0 && (
                 <button className="btn small secondary" onClick={() => setView(d.attachmentIds[0])}>表示</button>

@@ -85,7 +85,7 @@ function check(name, ok, detail = '') {
     const tripUrl = page.url();
     const tripId = tripUrl.split('#/t/')[1].split('/')[0];
     await page.getByText('今日の予定').first().waitFor({ timeout: 5000 }).catch(() => {});
-    check('旅行作成 → ダッシュボード表示', await page.getByText('台北').first().isVisible());
+    check('旅行作成 → ダッシュボード表示', await page.locator('.trip-head h1').filter({ hasText: '台北' }).isVisible());
     await shot('03-dashboard');
 
     // 3. 予定を追加（重複警告）

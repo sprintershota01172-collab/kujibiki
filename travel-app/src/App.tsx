@@ -16,7 +16,7 @@ const Join = lazy(() => import('./screens/Join'));
 
 function Loading() {
   return (
-    <div style={{ display: 'grid', placeItems: 'center', minHeight: '60dvh' }}>
+    <div className="loading-center">
       <span className="spinner" aria-label="読み込み中" />
     </div>
   );
@@ -28,7 +28,7 @@ function ReminderToasts() {
   useEffect(() => {
     const on = (e: Event) => {
       const d = (e as CustomEvent<{ title: string; body: string; tripId: string }>).detail;
-      toast.show(`🔔 ${d.title}`, { ms: 8000, action: { label: '開く', run: () => navigate(`/t/${d.tripId}`) } });
+      toast.show(d.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''), { ms: 8000, action: { label: '開く', run: () => navigate(`/t/${d.tripId}`) } });
     };
     window.addEventListener(REMINDER_EVENT, on);
     return () => window.removeEventListener(REMINDER_EVENT, on);

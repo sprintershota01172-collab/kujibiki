@@ -3,7 +3,7 @@ import { findAirport, searchAirports } from '../lib/airports';
 import { addDays, deviceTimeZone, fmtDateShort, fmtDuration, isValidDate, listTimeZones, offsetLabel, diffDays } from '../lib/dates';
 import { blankFlight, blankHotel } from '../lib/defaults';
 import { placeUrl, safeUrl, telUrl } from '../lib/geo';
-import { fmtMoney } from '../lib/labels';
+import { fmtMoney, PLAN_LABEL } from '../lib/labels';
 import { syncLinkedExpense } from '../lib/linkedExpense';
 import { createRecord, removeRecord, restoreRecord, updateRecord } from '../lib/repo';
 import { flightTiming, validateFlight } from '../lib/schedule';
@@ -17,7 +17,8 @@ import { PlaceField } from '../ui/PlaceField';
 import { navigate } from '../ui/router';
 import { Sheet } from '../ui/Sheet';
 import { errorText, useToast } from '../ui/toast';
-import { MoreButton, SyncBadge, useTripCtx } from './TripShell';
+import { SyncBadge, useTripCtx } from './TripShell';
+import { Glyph, NavBar } from '../ui/kit';
 import { fmtDateTime } from '../lib/dates';
 
 function TzSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
@@ -126,7 +127,7 @@ function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void 
             <input id="ff-no" className="input" value={d.flightNo} maxLength={20} autoCapitalize="characters" placeholder="NH184" onChange={(e) => set('flightNo', e.target.value)} />
           </Field>
         </div>
-        <div className="list-header" style={{ margin: '6px 4px 0' }}>🛫 出発</div>
+        <div className="list-header" style={{ margin: '8px 2px 0' }}><Icon name="takeoff" />出発</div>
         <div className="row2">
           <Field label="空港" htmlFor="ff-from">
             <AirportInput id="ff-from" code={d.fromCode} onPick={(code, name, tz) => { setD((x) => ({ ...x, fromCode: code, fromName: name || x.fromName, depTz: tz ?? x.depTz })); setDirty(true); }} />
@@ -147,7 +148,7 @@ function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void 
         <Field label="出発地のタイムゾーン" htmlFor="ff-dtz">
           <TzSelect id="ff-dtz" value={d.depTz} onChange={(v) => set('depTz', v)} />
         </Field>
-        <div className="list-header" style={{ margin: '6px 4px 0' }}>🛬 到着</div>
+        <div className="list-header" style={{ margin: '8px 2px 0' }}><Icon name="landing" />到着</div>
         <div className="row2">
           <Field label="空港" htmlFor="ff-to">
             <AirportInput id="ff-to" code={d.toCode} onPick={(code, name, tz) => { setD((x) => ({ ...x, toCode: code, toName: name || x.toName, arrTz: tz ?? x.arrTz })); setDirty(true); }} />
@@ -170,7 +171,7 @@ function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void 
         </Field>
         {timing.minutes !== null && (
           <div className={`banner ${timingErr ? 'warn' : 'info'}`}>
-            <span>{timingErr ? '⚠️' : '⏱️'}</span>
+            <Icon name={timingErr ? 'alert' : 'clock'} />
             <div className="grow">
               {timingErr ?? (
                 <>
@@ -350,60 +351,59 @@ export default function Bookings() {
 
   return (
     <div className="screen">
-      <div className="topbar">
-        <button className="icon-btn" aria-label="概要へ" onClick={() => navigate(`/t/${trip.id}`)}>
-          <Icon name="back" />
-        </button>
-        <div className="title-sm">予約</div>
-        <SyncBadge />
-        <MoreButton />
-      </div>
+      <NavBar title="予約" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<SyncBadge />} />
 
-      <div className="section-title">
-        ✈️ フライト {!readOnly && <button onClick={() => setFlight('new')}>追加</button>}
+      <div className="section-title" style={{ marginTop: 8 }}>
+        <span>フライト{flights.length > 0 && <span className="faint" style={{ fontWeight: 500 }}> {flights.length}</span>}</span>
+        {!readOnly && <button onClick={() => setFlight('new')}>追加</button>}
       </div>
       {flights.length === 0 ? (
-        <div className="card">
-          <p className="caption" style={{ margin: 0 }}>フライトは未登録です。便名・時刻・座席・eチケットをまとめて保存できます。</p>
-        </div>
+        <button className="card tap now-card" onClick={() => !readOnly && setFlight('new')} disabled={readOnly}>
+          <Glyph icon="plane" color={PLAN_LABEL.flight.color} />
+          <div className="grow caption">フライトは未登録です。便名・時刻・座席・eチケットをまとめて保存できます。</div>
+        </button>
       ) : (
         <div className="stack">
           {flights.map((f) => {
             const t = flightTiming(f);
             return (
-              <button key={f.id} className="card tap" style={{ textAlign: 'left', width: '100%' }} onClick={() => setFlight(f)}>
-                <div className="hstack" style={{ justifyContent: 'space-between' }}>
-                  <span className="caption">
-                    {[f.airline, f.flightNo].filter(Boolean).join(' ')} · {fmtDateShort(f.depDate)}
+              <button key={f.id} className="card tap pass" onClick={() => setFlight(f)} aria-label={`${[f.airline, f.flightNo].filter(Boolean).join(' ') || 'フライト'} ${f.fromCode}から${f.toCode}`}>
+                <div className="pass-top">
+                  <span className="hstack" style={{ gap: 6, minWidth: 0 }}>
+                    <Icon name="plane" size={15} />
+                    <b className="ellipsis">{[f.airline, f.flightNo].filter(Boolean).join(' ') || 'フライト'}</b>
+                    <span className="faint">{fmtDateShort(f.depDate)}</span>
                   </span>
-                  {f.bookingRef ? <span className="badge ok">予約 {f.bookingRef}</span> : <span className="badge warn">予約番号未登録</span>}
+                  {f.bookingRef ? <span className="badge ok">予約 {f.bookingRef}</span> : <span className="badge warn">番号未登録</span>}
                 </div>
-                <div className="hstack" style={{ justifyContent: 'space-between', marginTop: 8 }}>
+                <div className="pass-route">
                   <div>
-                    <div style={{ fontSize: 26, fontWeight: 800 }}>{f.fromCode || '—'}</div>
-                    <div style={{ fontWeight: 600 }}>{f.depTime || '--:--'}</div>
-                    <div className="caption">{f.depTerminal}</div>
+                    <div className="code">{f.fromCode || '—'}</div>
+                    <div className="tm">{f.depTime || '--:--'}</div>
+                    <div className="caption ellipsis">{f.depTerminal || f.fromName}</div>
                   </div>
-                  <div style={{ textAlign: 'center', flex: 1 }} className="caption">
-                    ✈︎
-                    <div>{t.minutes !== null && t.minutes > 0 ? fmtDuration(t.minutes) : ''}</div>
+                  <div className="pass-mid">
+                    <span className="caption">{t.minutes !== null && t.minutes > 0 ? fmtDuration(t.minutes) : ''}</span>
+                    <span className="pass-line"><Icon name="plane" size={14} /></span>
+                    <span className="caption">{f.depTz !== f.arrTz ? `${offsetLabel(f.depTz)}→${offsetLabel(f.arrTz)}` : ''}</span>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: 26, fontWeight: 800 }}>{f.toCode || '—'}</div>
-                    <div style={{ fontWeight: 600 }}>
+                    <div className="code">{f.toCode || '—'}</div>
+                    <div className="tm">
                       {f.arrTime || '--:--'}
-                      {t.dayShift !== 0 && <sup style={{ color: 'var(--danger)' }}>{t.dayShift > 0 ? `+${t.dayShift}` : t.dayShift}</sup>}
+                      {t.dayShift !== 0 && <sup>{t.dayShift > 0 ? `+${t.dayShift}` : t.dayShift}</sup>}
                     </div>
-                    <div className="caption">{f.arrTerminal}</div>
+                    <div className="caption ellipsis">{f.arrTerminal || f.toName}</div>
                   </div>
                 </div>
-                <div className="hstack wrap" style={{ marginTop: 8 }}>
-                  {f.seat && <span className="badge">座席 {f.seat}</span>}
-                  {f.baggage && <span className="badge">🧳 {f.baggage}</span>}
-                  {f.attachmentIds.length > 0 && <span className="badge accent">📎 {f.attachmentIds.length}</span>}
-                  {f.price !== null && <span className="badge">{fmtMoney(f.price, f.currency)}</span>}
-                  {f.depTz !== f.arrTz && <span className="badge">時差 {offsetLabel(f.depTz)}→{offsetLabel(f.arrTz)}</span>}
-                </div>
+                {(f.seat || f.baggage || f.attachmentIds.length > 0 || f.price !== null) && (
+                  <div className="pass-foot">
+                    {f.seat && <span><small>座席</small>{f.seat}</span>}
+                    {f.baggage && <span><small>荷物</small>{f.baggage}</span>}
+                    {f.price !== null && <span><small>料金</small>{fmtMoney(f.price, f.currency)}</span>}
+                    {f.attachmentIds.length > 0 && <span className="accent"><small>添付</small><Icon name="doc" size={13} />{f.attachmentIds.length}</span>}
+                  </div>
+                )}
               </button>
             );
           })}
@@ -411,12 +411,14 @@ export default function Bookings() {
       )}
 
       <div className="section-title">
-        🏨 ホテル {!readOnly && <button onClick={() => setHotel('new')}>追加</button>}
+        <span>ホテル{hotels.length > 0 && <span className="faint" style={{ fontWeight: 500 }}> {hotels.length}</span>}</span>
+        {!readOnly && <button onClick={() => setHotel('new')}>追加</button>}
       </div>
       {hotels.length === 0 ? (
-        <div className="card">
-          <p className="caption" style={{ margin: 0 }}>ホテルは未登録です。複数のホテルを移動する旅行にも対応しています。</p>
-        </div>
+        <button className="card tap now-card" onClick={() => !readOnly && setHotel('new')} disabled={readOnly}>
+          <Glyph icon="bed" color={PLAN_LABEL.hotel.color} />
+          <div className="grow caption">ホテルは未登録です。複数のホテルを移動する旅行にも対応しています。</div>
+        </button>
       ) : (
         <div className="stack">
           {hotels.map((h) => {
@@ -425,27 +427,36 @@ export default function Bookings() {
             const tel = telUrl(h.phone);
             const site = safeUrl(h.url);
             return (
-              <div key={h.id} className="card">
-                <button style={{ textAlign: 'left', width: '100%' }} onClick={() => setHotel(h)}>
-                  <div className="hstack" style={{ justifyContent: 'space-between' }}>
-                    <b style={{ fontSize: 17 }}>{h.name}</b>
-                    {h.bookingRef ? <span className="badge ok">予約済</span> : <span className="badge warn">番号未登録</span>}
-                  </div>
-                  <div className="caption" style={{ marginTop: 4 }}>
-                    {fmtDateShort(h.checkInDate)} {h.checkInTime} IN → {fmtDateShort(h.checkOutDate)} {h.checkOutTime} OUT · {n}泊
-                  </div>
-                  <div className="hstack wrap" style={{ marginTop: 6 }}>
-                    {h.roomType && <span className="badge">{h.roomType}</span>}
-                    {h.bookingRef && <span className="badge">#{h.bookingRef}</span>}
-                    {h.price !== null && <span className="badge">{fmtMoney(h.price, h.currency)}</span>}
-                    {h.attachmentIds.length > 0 && <span className="badge accent">📎 {h.attachmentIds.length}</span>}
+              <div key={h.id} className="card flush">
+                <button className="hotel-main" onClick={() => setHotel(h)} aria-label={`${h.name}を開く`}>
+                  <Glyph icon="bed" color={PLAN_LABEL.hotel.color} size="lg" />
+                  <div className="grow">
+                    <div className="hstack" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <b className="hotel-name">{h.name}</b>
+                      {h.bookingRef ? <span className="badge ok">予約済</span> : <span className="badge warn">番号未登録</span>}
+                    </div>
+                    <div className="hotel-dates">
+                      <span><small>チェックイン</small>{fmtDateShort(h.checkInDate)} {h.checkInTime}</span>
+                      <span><small>チェックアウト</small>{fmtDateShort(h.checkOutDate)} {h.checkOutTime}</span>
+                      <span><small>泊数</small>{n}泊</span>
+                    </div>
+                    {(h.roomType || h.bookingRef || h.price !== null || h.attachmentIds.length > 0) && (
+                      <div className="hstack wrap" style={{ marginTop: 8, gap: 4 }}>
+                        {h.roomType && <span className="badge">{h.roomType}</span>}
+                        {h.bookingRef && <span className="badge">#{h.bookingRef}</span>}
+                        {h.price !== null && <span className="badge">{fmtMoney(h.price, h.currency)}</span>}
+                        {h.attachmentIds.length > 0 && <span className="badge accent"><Icon name="doc" />{h.attachmentIds.length}</span>}
+                      </div>
+                    )}
                   </div>
                 </button>
-                <div className="hstack" style={{ marginTop: 10 }}>
-                  {map && <a className="btn small secondary" href={map} target="_blank" rel="noopener noreferrer">📍 地図</a>}
-                  {tel && <a className="btn small plain" href={tel}>📞 電話</a>}
-                  {site && <a className="btn small plain" href={site} target="_blank" rel="noopener noreferrer">🌐 サイト</a>}
-                </div>
+                {(map || tel || site) && (
+                  <div className="action-bar">
+                    {map && <a href={map} target="_blank" rel="noopener noreferrer"><Icon name="pin" />地図</a>}
+                    {tel && <a href={tel}><Icon name="phone" />電話</a>}
+                    {site && <a href={site} target="_blank" rel="noopener noreferrer"><Icon name="globe" />サイト</a>}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -453,7 +464,7 @@ export default function Bookings() {
       )}
       {uncovered.length > 0 && (
         <div className="banner warn" style={{ marginTop: 12 }}>
-          <span>🛏️</span>
+          <Icon name="bed" />
           <div className="grow">宿泊先が未登録の夜: {uncovered.map((n) => fmtDateShort(n)).join('、')}</div>
         </div>
       )}
@@ -461,19 +472,21 @@ export default function Bookings() {
 
       {!readOnly && (
         <button className="fab" aria-label="予約を追加" onClick={() => setAdding(true)}>
-          <Icon name="plus" />
+          <Icon name="plus" stroke={2.25} />
         </button>
       )}
       {adding && (
         <Sheet title="予約を追加" onClose={() => setAdding(false)}>
           <div className="list">
             <button className="row indent" onClick={() => { setAdding(false); setFlight('new'); }}>
-              <span className="row-icon" style={{ background: '#0A84FF' }}>✈️</span>
-              <div className="grow label">フライト</div>
+              <Glyph icon="plane" color={PLAN_LABEL.flight.color} />
+              <div className="grow"><div className="label">フライト</div><div className="sub">便名・時刻・座席・eチケット</div></div>
+              <span className="chev"><Icon name="chev" /></span>
             </button>
             <button className="row indent" onClick={() => { setAdding(false); setHotel('new'); }}>
-              <span className="row-icon" style={{ background: '#AF52DE' }}>🏨</span>
-              <div className="grow label">ホテル</div>
+              <Glyph icon="bed" color={PLAN_LABEL.hotel.color} />
+              <div className="grow"><div className="label">ホテル</div><div className="sub">チェックイン・予約番号・連絡先</div></div>
+              <span className="chev"><Icon name="chev" /></span>
             </button>
           </div>
         </Sheet>

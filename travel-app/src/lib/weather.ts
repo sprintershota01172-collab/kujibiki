@@ -1,3 +1,4 @@
+import type { IconName } from '../ui/Icon';
 import { getCache, getCacheAny, setCache } from './db';
 import { fetchJson } from './net';
 
@@ -58,17 +59,17 @@ export async function getWeather(lat: number, lng: number): Promise<{ data: Weat
 }
 
 /** WMO 天気コード → 絵文字とラベル */
-export function weatherLabel(code: number): { emoji: string; label: string; rainy: boolean } {
-  if (code === 0) return { emoji: '☀️', label: '快晴', rainy: false };
-  if (code === 1) return { emoji: '🌤️', label: '晴れ', rainy: false };
-  if (code === 2) return { emoji: '⛅️', label: '晴れ時々曇り', rainy: false };
-  if (code === 3) return { emoji: '☁️', label: '曇り', rainy: false };
-  if (code === 45 || code === 48) return { emoji: '🌫️', label: '霧', rainy: false };
-  if (code >= 51 && code <= 57) return { emoji: '🌦️', label: '霧雨', rainy: true };
-  if (code >= 61 && code <= 67) return { emoji: '🌧️', label: '雨', rainy: true };
-  if (code >= 71 && code <= 77) return { emoji: '🌨️', label: '雪', rainy: true };
-  if (code >= 80 && code <= 82) return { emoji: '🌦️', label: 'にわか雨', rainy: true };
-  if (code === 85 || code === 86) return { emoji: '🌨️', label: 'にわか雪', rainy: true };
-  if (code >= 95) return { emoji: '⛈️', label: '雷雨', rainy: true };
-  return { emoji: '🌡️', label: '—', rainy: false };
+export function weatherLabel(code: number): { emoji: string; icon: IconName; label: string; rainy: boolean } {
+  if (code === 0) return { emoji: '☀️', icon: 'sun', label: '快晴', rainy: false };
+  if (code === 1) return { emoji: '🌤️', icon: 'cloudsun', label: '晴れ', rainy: false };
+  if (code === 2) return { emoji: '⛅️', icon: 'cloudsun', label: '晴れ時々曇り', rainy: false };
+  if (code === 3) return { emoji: '☁️', icon: 'cloud', label: '曇り', rainy: false };
+  if (code === 45 || code === 48) return { emoji: '🌫️', icon: 'fog', label: '霧', rainy: false };
+  if (code >= 51 && code <= 57) return { emoji: '🌦️', icon: 'rain', label: '霧雨', rainy: true };
+  if (code >= 61 && code <= 67) return { emoji: '🌧️', icon: 'rain', label: '雨', rainy: true };
+  if (code >= 71 && code <= 77) return { emoji: '🌨️', icon: 'snow', label: '雪', rainy: true };
+  if (code >= 80 && code <= 82) return { emoji: '🌦️', icon: 'rain', label: 'にわか雨', rainy: true };
+  if (code === 85 || code === 86) return { emoji: '🌨️', icon: 'snow', label: 'にわか雪', rainy: true };
+  if (code >= 95) return { emoji: '⛈️', icon: 'storm', label: '雷雨', rainy: true };
+  return { emoji: '🌡️', icon: 'thermo', label: '—', rainy: false };
 }

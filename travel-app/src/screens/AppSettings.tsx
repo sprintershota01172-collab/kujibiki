@@ -10,6 +10,7 @@ import { importBundle } from '../lib/transfer';
 import { clean } from '../lib/validate';
 import { Field, Segmented } from '../ui/form';
 import { Icon } from '../ui/Icon';
+import { Glyph, NavBar } from '../ui/kit';
 import { navigate } from '../ui/router';
 import { LoginForm, useSession } from '../ui/session';
 import { Sheet } from '../ui/Sheet';
@@ -34,7 +35,7 @@ function AiSection() {
   if (proxyAvailable()) modes.push({ value: 'proxy', label: 'サーバー経由' });
   return (
     <>
-      <div className="section-title">✨ AIアシスタント</div>
+      <div className="section-title">AIアシスタント</div>
       <div className="card form">
         <Segmented value={s.mode} options={modes} onChange={(m) => void save({ ...s, mode: m })} label="AIの利用方法" />
         {s.mode === 'key' && (
@@ -64,7 +65,8 @@ function AiSection() {
         )}
         {s.mode === 'proxy' && <p className="caption" style={{ margin: 0 }}>アプリ提供者のサーバー経由でAIを利用します（ログインが必要です）。</p>}
         <p className="caption" style={{ margin: 0 }}>
-          状態: {aiReady(s) ? '✅ 利用可能' : '未設定（AI以外の機能はすべて使えます）'}。AIには目的地・日程・予定名・ホテル名・天気が送信され、予約番号・書類・パスポート情報は送信されません。
+          <span className={`badge${aiReady(s) ? " ok" : ""}`} style={{ marginRight: 6 }}>{aiReady(s) ? '利用可能' : '未設定'}</span>
+          {aiReady(s) ? '' : 'AI以外の機能はすべて使えます。'}AIには目的地・日程・予定名・ホテル名・天気が送信され、予約番号・書類・パスポート情報は送信されません。
         </p>
       </div>
     </>
@@ -78,13 +80,13 @@ function AccountSection() {
   if (!cloudEnabled)
     return (
       <>
-        <div className="section-title">☁️ アカウント・同期</div>
+        <div className="section-title">アカウント・同期</div>
         <LoginForm />
       </>
     );
   return (
     <>
-      <div className="section-title">☁️ アカウント・同期</div>
+      <div className="section-title">アカウント・同期</div>
       {loading ? (
         <div className="card"><span className="spinner" /></div>
       ) : !session ? (
@@ -167,10 +169,10 @@ function DataSection() {
   };
   return (
     <>
-      <div className="section-title">💾 データ</div>
+      <div className="section-title">データ</div>
       <div className="list">
         <button className="row indent" onClick={() => input.current?.click()}>
-          <span className="row-icon" style={{ background: 'var(--accent)' }}><Icon name="download" /></span>
+          <Glyph icon="upload" color="#2d5be3" />
           <div className="grow">
             <div className="label">旅行ファイルを読み込む</div>
             <div className="sub">「書き出し」で作った .tabiori.json ファイル</div>
@@ -238,25 +240,19 @@ export default function AppSettings() {
 
   return (
     <div className="screen no-tab">
-      <div className="topbar">
-        <button className="icon-btn" aria-label="戻る" onClick={() => navigate('/')}>
-          <Icon name="back" />
-        </button>
-        <div className="title-sm">設定</div>
-        <div style={{ width: 44 }} />
-      </div>
+      <NavBar title="設定" backLabel="旅行" onBack={() => navigate('/')} />
 
-      <div className="section-title">🙂 あなた</div>
+      <div className="section-title" style={{ marginTop: 8 }}>あなた</div>
       <div className="card form">
         <Field label="表示名" hint="共有中の旅行で「誰が更新したか」に表示されます" htmlFor="me-name">
           <div className="hstack" style={{ gap: 8 }}>
-            <input id="me-name" className="input" value={name} maxLength={40} placeholder="例: しょうた" onChange={(e) => setName(e.target.value)} />
-            <button className="btn small" onClick={saveName}>保存</button>
+            <input id="me-name" className="input" value={name} maxLength={40} placeholder="例: たびお" onChange={(e) => setName(e.target.value)} />
+            <button className="btn small" style={{ minHeight: 46 }} onClick={saveName}>保存</button>
           </div>
         </Field>
       </div>
 
-      <div className="section-title">🗺️ 経路案内に使う地図アプリ</div>
+      <div className="section-title">経路案内に使う地図アプリ</div>
       <div className="card">
         <Segmented
           value={mapApp}
@@ -273,7 +269,7 @@ export default function AppSettings() {
       <AiSection />
       <DataSection />
 
-      <div className="section-title">ℹ️ このアプリについて</div>
+      <div className="section-title">このアプリについて</div>
       <div className="list">
         <div className="row"><div className="grow label">たびおり</div><span className="sub">v{APP_VERSION}</span></div>
         <div className="row">

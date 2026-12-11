@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { CURRENCIES } from '../lib/labels';
+import { Icon, type IconName } from './Icon';
 
 export function Field({ label, error, hint, children, htmlFor }: { label: string; error?: string; hint?: string; children: ReactNode; htmlFor?: string }) {
   return (
@@ -68,10 +69,10 @@ export function AmountInput({ value, onChange, id, placeholder, invalid }: { val
   return <input id={id} className={`input${invalid ? ' invalid' : ''}`} inputMode="decimal" autoComplete="off" placeholder={placeholder ?? '0'} value={value} onChange={(e) => onChange(e.target.value)} />;
 }
 
-export function Empty({ emoji, title, text, children }: { emoji: string; title: string; text?: string; children?: ReactNode }) {
+export function Empty({ icon, title, text, children }: { icon: IconName; title: string; text?: string; children?: ReactNode }) {
   return (
     <div className="empty">
-      <div className="emoji" aria-hidden="true">{emoji}</div>
+      <div className="empty-icon" aria-hidden="true"><Icon name={icon} /></div>
       <h3>{title}</h3>
       {text && <p>{text}</p>}
       {children}

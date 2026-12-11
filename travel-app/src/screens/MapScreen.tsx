@@ -8,11 +8,12 @@ import { PLAN_LABEL } from '../lib/labels';
 import { hotelForNight, sortPlans } from '../lib/schedule';
 import { tripPhase } from '../lib/tripStatus';
 import type { Hotel, MoveMode, Plan } from '../lib/types';
-import { Segmented } from '../ui/form';
+import { Empty, Segmented } from '../ui/form';
+import { Glyph, NavBar } from '../ui/kit';
 import { useOnline, useTripRows } from '../ui/hooks';
-import { Icon } from '../ui/Icon';
+import { Icon, iconSvg } from '../ui/Icon';
 import { navigate } from '../ui/router';
-import { MoreButton, useTripCtx } from './TripShell';
+import { ScheduleViewSwitch, useTripCtx } from './TripShell';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -92,11 +93,11 @@ export default function MapScreen() {
         .bindPopup(`<b>${esc(p.title)}</b><br>${esc(fmtDateShort(p.date))} ${esc(p.startTime)}`)
         .addTo(g);
     }
-    for (const line of byDay.values()) if (line.length > 1) L.polyline(line, { color: '#0a7cff', weight: 3, opacity: 0.7, dashArray: '6 8' }).addTo(g);
+    for (const line of byDay.values()) if (line.length > 1) L.polyline(line, { color: '#2d5be3', weight: 2.5, opacity: 0.65, dashArray: '5 7' }).addTo(g);
     for (const h of hotelList) {
       const ll: [number, number] = [h.lat!, h.lng!];
       pts.push(ll);
-      L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="marker-hotel">🏨</div>', iconSize: [34, 34], iconAnchor: [17, 17] }), title: h.name })
+      L.marker(ll, { icon: L.divIcon({ className: '', html: `<div class="marker-hotel">${iconSvg('bed', 16)}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] }), title: h.name })
         .bindPopup(`<b>${esc(h.name)}</b><br>${esc(fmtDateShort(h.checkInDate))}〜${esc(fmtDateShort(h.checkOutDate))}`)
         .addTo(g);
     }
@@ -123,14 +124,9 @@ export default function MapScreen() {
 
   return (
     <div className="screen">
-      <div className="topbar">
-        <button className="icon-btn" aria-label="概要へ" onClick={() => navigate(`/t/${trip.id}`)}>
-          <Icon name="back" />
-        </button>
-        <div className="title-sm">地図</div>
-        <MoreButton />
-      </div>
-      <div className="chips" style={{ marginBottom: 8 }}>
+      <NavBar title="地図" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} />
+      <ScheduleViewSwitch view="map" />
+      <div className="chips" style={{ marginBottom: 10 }}>
         <button className={`chip${day === 'all' ? ' on' : ''}`} onClick={() => setDay('all')}>
           全日程
         </button>
@@ -166,22 +162,20 @@ export default function MapScreen() {
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'walk', label: '🚶 徒歩' },
-            { value: 'transit', label: '🚆 公共交通' },
-            { value: 'car', label: '🚗 車' },
+            { value: 'walk', label: '徒歩' },
+            { value: 'transit', label: '公共交通' },
+            { value: 'car', label: '車' },
           ]}
         />
       </div>
 
       {located.length === 0 && hotelList.length === 0 ? (
         <div className="card" style={{ marginTop: 12 }}>
-          <p className="caption" style={{ margin: 0 }}>
-            地図に表示できる場所がありません。予定やホテルの「住所・場所」で場所を検索すると、ここに番号付きで表示されます。
-          </p>
+          <Empty icon="pin" title="地図に表示できる場所がありません" text="予定やホテルの「住所・場所」で場所を検索すると、ここに番号付きで表示されます。" />
         </div>
       ) : (
         <>
-          <div className="section-title">訪問順{day !== 'all' && baseHotel ? <small>🏨 基点: {baseHotel.name}</small> : null}</div>
+          <div className="section-title"><span>訪問順</span>{day !== 'all' && baseHotel ? <small className="ellipsis" style={{ maxWidth: '60%' }}>基点: {baseHotel.name}</small> : null}</div>
           <div className="list">
             {located.map(({ p, n }, i) => {
               const prev = i > 0 && located[i - 1].p.date === p.date ? located[i - 1].p : null;
@@ -200,7 +194,7 @@ export default function MapScreen() {
                       {day === 'all' && `${fmtDateShort(p.date)} `}
                       {p.startTime}
                       {km !== null && ` · ${prev ? '前から' : 'ホテルから'} ${fmtKm(km)}・${MODE_LABEL[m]}約${fmtDuration(estimateMinutes(km, m))}`}
-                      {fromHotel !== null && prev && ` · 🏨から${fmtKm(fromHotel)}`}
+                      {fromHotel !== null && prev && ` · ホテルから${fmtKm(fromHotel)}`}
                     </div>
                     <div className="hstack" style={{ marginTop: 6 }}>
                       {dir && (
@@ -214,7 +208,7 @@ export default function MapScreen() {
                         </a>
                       )}
                       <a className="btn small plain" href={placeUrl(p, mapApp) ?? '#'} target="_blank" rel="noopener noreferrer" aria-label={`${p.title}を地図アプリで開く`}>
-                        ↗
+                        <Icon name="external" />
                       </a>
                     </div>
                   </div>
@@ -223,7 +217,7 @@ export default function MapScreen() {
             })}
             {hotelList.map((h) => (
               <div key={h.id} className="row">
-                <span className="marker-hotel" style={{ flex: 'none' }}>🏨</span>
+                <span className="marker-hotel"><Icon name="bed" /></span>
                 <div className="grow">
                   <div className="label ellipsis">{h.name}</div>
                   <div className="sub">{fmtDateShort(h.checkInDate)}〜{fmtDateShort(h.checkOutDate)}</div>
@@ -246,7 +240,7 @@ export default function MapScreen() {
           <div className="list">
             {unlocated.slice(0, 8).map((p) => (
               <button key={p.id} className="row" onClick={() => navigate(`/t/${trip.id}/schedule?date=${p.date}&open=${p.id}`)}>
-                <span>{PLAN_LABEL[p.type].emoji}</span>
+                <Glyph icon={PLAN_LABEL[p.type].icon} color={PLAN_LABEL[p.type].color} />
                 <div className="grow label ellipsis">{p.title}</div>
                 <span className="caption">{fmtDateShort(p.date)}</span>
                 <span className="chev"><Icon name="chev" /></span>

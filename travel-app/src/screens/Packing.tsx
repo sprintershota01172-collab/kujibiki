@@ -11,10 +11,10 @@ import { getWeather } from '../lib/weather';
 import { Empty, Field, Segmented } from '../ui/form';
 import { useTripRows } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
-import { navigate, useRoute } from '../ui/router';
+import { useRoute } from '../ui/router';
 import { Sheet } from '../ui/Sheet';
 import { errorText, useToast } from '../ui/toast';
-import { MoreButton, SyncBadge, useTripCtx } from './TripShell';
+import { SyncBadge, TripHeader, useTripCtx } from './TripShell';
 
 function Check({ on }: { on: boolean }) {
   return (
@@ -62,7 +62,7 @@ function SuggestSheet({ onClose }: { onClose: () => void }) {
           {international ? '海外旅行' : '国内旅行'}・{phase.nights}泊{trip.lat !== null ? '・現地の天気予報' : ''}をもとに、基本の持ち物リストを作成します。すでにある項目は追加されません。
         </p>
         <button className="btn" onClick={run} disabled={loading}>
-          {loading ? <span className="spinner" /> : '✨'} リストを作成
+          {loading ? <span className="spinner" style={{ borderTopColor: '#fff' }} /> : <Icon name="sparkle" />} リストを作成
         </button>
       </div>
     </Sheet>
@@ -87,7 +87,7 @@ function ItemSheet({ item, onClose }: { item: PackingItem; onClose: () => void }
         <div className="row2">
           <Field label="カテゴリ" htmlFor="pk-cat">
             <select id="pk-cat" className="select" value={d.category} onChange={(e) => setD({ ...d, category: e.target.value as PackingCategory })}>
-              {PACKING_CATEGORIES.map((c) => <option key={c} value={c}>{PACKING_LABEL[c].emoji} {PACKING_LABEL[c].label}</option>)}
+              {PACKING_CATEGORIES.map((c) => <option key={c} value={c}>{PACKING_LABEL[c].label}</option>)}
             </select>
           </Field>
           <Field label="数量" htmlFor="pk-qty">
@@ -138,7 +138,7 @@ function TaskList() {
           <input className="input" placeholder="やることを追加（例: ESTAを申請）" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} aria-label="やること" />
           <div className="hstack">
             <input type="date" className="input" value={due} onChange={(e) => setDue(e.target.value)} aria-label="期限" style={{ flex: 1 }} />
-            <button className="btn small" type="submit" disabled={!title.trim()} style={{ minHeight: 48 }}>追加</button>
+            <button className="btn small" type="submit" disabled={!title.trim()} style={{ minHeight: 46 }}>追加</button>
           </div>
         </form>
       )}
@@ -146,13 +146,13 @@ function TaskList() {
         <div className="chips" style={{ marginTop: 10 }}>
           {presets.filter((p) => !tasks.some((t) => t.title === p)).map((p) => (
             <button key={p} className="chip" onClick={() => void createRecord('tasks', { tripId: trip.id, title: p, due: isValidDate(trip.startDate) ? addDays(trip.startDate, -7) : '', done: false })}>
-              ＋ {p}
+              <Icon name="plus" /> {p}
             </button>
           ))}
         </div>
       )}
       <div className="list" style={{ marginTop: 12 }}>
-        {tasks.length === 0 && <div className="row muted">やることはありません</div>}
+        {tasks.length === 0 && <div className="row muted"><Icon name="checkcircle" size={18} />やることはありません</div>}
         {tasks.map((t: Task) => {
           const overdue = !t.done && t.due && t.due < today;
           return (
@@ -161,11 +161,11 @@ function TaskList() {
                 <Check on={t.done} />
               </button>
               <div className="grow">
-                <div className="label" style={t.done ? { textDecoration: 'line-through', color: 'var(--text3)' } : undefined}>{t.title}</div>
+                <div className="label" style={t.done ? { textDecoration: 'line-through', textDecorationColor: 'var(--text3)', color: 'var(--text3)' } : undefined}>{t.title}</div>
                 {t.due && <div className="sub" style={overdue ? { color: 'var(--danger)' } : undefined}>{fmtDateShort(t.due)}まで{overdue ? '（期限切れ）' : isValidDate(t.due) ? `（あと${diffDays(today, t.due)}日）` : ''}</div>}
               </div>
               {!readOnly && (
-                <button className="icon-btn" aria-label={`${t.title}を削除`} onClick={async () => { await removeRecord('tasks', t.id); toast.show('削除しました', { action: { label: '元に戻す', run: () => void restoreRecord('tasks', t.id) } }); }}>
+                <button className="icon-btn" style={{ color: 'var(--text3)' }} aria-label={`${t.title}を削除`} onClick={async () => { await removeRecord('tasks', t.id); toast.show('削除しました', { action: { label: '元に戻す', run: () => void restoreRecord('tasks', t.id) } }); }}>
                   <Icon name="trash" size={18} />
                 </button>
               )}
@@ -210,14 +210,7 @@ export default function Packing() {
 
   return (
     <div className="screen">
-      <div className="topbar">
-        <button className="icon-btn" aria-label="概要へ" onClick={() => navigate(`/t/${trip.id}`)}>
-          <Icon name="back" />
-        </button>
-        <div className="title-sm">持ち物・準備</div>
-        <SyncBadge />
-        <MoreButton />
-      </div>
+      <TripHeader title="持ち物・準備" right={<SyncBadge />} />
       <Segmented value={tab} onChange={setTab} options={[{ value: 'items', label: `持ち物 ${items.length ? `${done}/${items.length}` : ''}` }, { value: 'tasks', label: 'やること' }]} label="表示" />
       <div style={{ height: 12 }} />
       {tab === 'tasks' ? (
@@ -227,7 +220,7 @@ export default function Packing() {
           {items.length > 0 && (
             <div className="card">
               <div className="hstack" style={{ justifyContent: 'space-between' }}>
-                <b>準備完了 {pct}%</b>
+                <b style={{ fontSize: 15 }}>準備完了 {pct}%</b>
                 <span className="caption">{phase.phase === 'upcoming' ? `出発まであと${phase.daysUntil}日 · ` : ''}残り{items.length - done}件</span>
               </div>
               <div className="progress ok" style={{ marginTop: 8 }}><span style={{ width: `${pct}%` }} /></div>
@@ -245,32 +238,32 @@ export default function Packing() {
             </div>
           )}
           {!readOnly && (
-            <form className="card hstack" style={{ marginTop: 12, padding: 10 }} onSubmit={add}>
+            <form className="hstack add-bar" onSubmit={add}>
               <label className="emoji-select" title={PACKING_LABEL[cat].label}>
-                <span aria-hidden="true">{PACKING_LABEL[cat].emoji}</span>
+                <Icon name={PACKING_LABEL[cat].icon} />
                 <select value={cat} onChange={(e) => setCat(e.target.value as PackingCategory)} aria-label={`カテゴリ: ${PACKING_LABEL[cat].label}`}>
-                  {PACKING_CATEGORIES.map((c) => <option key={c} value={c}>{PACKING_LABEL[c].emoji} {PACKING_LABEL[c].label}</option>)}
+                  {PACKING_CATEGORIES.map((c) => <option key={c} value={c}>{PACKING_LABEL[c].label}</option>)}
                 </select>
               </label>
               <input className="input" placeholder="持ち物を追加" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} aria-label="持ち物の名前" />
-              <button className="btn small" type="submit" disabled={!name.trim()} style={{ minHeight: 48 }}>追加</button>
+              <button className="btn small" type="submit" disabled={!name.trim()} style={{ minHeight: 46 }}>追加</button>
             </form>
           )}
           {items.length === 0 ? (
             <div className="card" style={{ marginTop: 12 }}>
-              <Empty emoji="🧳" title="持ち物リストを作りましょう" text="旅行先・日数・天気に合わせたおすすめリストを自動で作成できます。">
-                {!readOnly && <button className="btn" onClick={() => setSuggest(true)}>✨ おすすめリストを作成</button>}
+              <Empty icon="suitcase" title="持ち物リストを作りましょう" text="旅行先・日数・天気に合わせたおすすめリストを自動で作成できます。">
+                {!readOnly && <button className="btn" onClick={() => setSuggest(true)}><Icon name="sparkle" /> おすすめリストを作成</button>}
               </Empty>
             </div>
           ) : (
             <>
               <div className="hstack" style={{ justifyContent: 'space-between', marginTop: 8 }}>
                 <button className="text-btn" onClick={() => setHideDone(!hideDone)}>{hideDone ? '完了済みも表示' : '完了済みを隠す'}</button>
-                {!readOnly && <button className="text-btn" onClick={() => setSuggest(true)}>✨ おすすめを追加</button>}
+                {!readOnly && <button className="text-btn" onClick={() => setSuggest(true)}><Icon name="sparkle" /> おすすめを追加</button>}
               </div>
               {groups.map(({ c, list }) => (
                 <div key={c}>
-                  <div className="list-header">{PACKING_LABEL[c].emoji} {PACKING_LABEL[c].label} · {list.filter((i) => i.checked).length}/{list.length}</div>
+                  <div className="list-header"><Icon name={PACKING_LABEL[c].icon} />{PACKING_LABEL[c].label}<span className="faint tnum" style={{ marginLeft: 'auto', fontWeight: 500 }}>{list.filter((i) => i.checked).length}/{list.length}</span></div>
                   <div className="list">
                     {list.map((i) => (
                       <div key={i.id} className="row">
@@ -278,7 +271,7 @@ export default function Packing() {
                           <Check on={i.checked} />
                         </button>
                         <button className="grow" style={{ textAlign: 'left', minHeight: 44 }} onClick={() => setEdit(i)}>
-                          <div className="label" style={i.checked ? { textDecoration: 'line-through', color: 'var(--text3)' } : undefined}>
+                          <div className="label" style={i.checked ? { textDecoration: 'line-through', textDecorationColor: 'var(--text3)', color: 'var(--text3)' } : undefined}>
                             {i.name}{i.qty > 1 && <span className="muted"> ×{i.qty}</span>}
                           </div>
                           {i.assignee && <div className="sub">{trip.travelers.find((t) => t.id === i.assignee)?.name ?? ''}</div>}

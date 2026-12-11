@@ -11,17 +11,17 @@ import { AttachmentField, FileViewer, useAttachmentUrl } from '../ui/attachments
 import { Empty, Field, Segmented, ToggleRow } from '../ui/form';
 import { useTripRows } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
-import { navigate } from '../ui/router';
 import { Sheet } from '../ui/Sheet';
 import { errorText, useToast } from '../ui/toast';
-import { MoreButton, SyncBadge, useTripCtx } from './TripShell';
+import { SyncBadge, TripHeader, useTripCtx } from './TripShell';
+import { Glyph } from '../ui/kit';
 
 function Stars({ value, onChange, readOnly }: { value: number; onChange: (v: number) => void; readOnly: boolean }) {
   return (
     <div className="stars" role="radiogroup" aria-label="旅行の評価">
       {[1, 2, 3, 4, 5].map((n) => (
         <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n}つ星`} className={n <= value ? 'on' : ''} disabled={readOnly} onClick={() => onChange(value === n ? 0 : n)}>
-          ★
+          <Icon name="star" fill={n <= value} stroke={1.5} />
         </button>
       ))}
     </div>
@@ -119,18 +119,11 @@ export default function Journal() {
 
   return (
     <div className="screen">
-      <div className="topbar">
-        <button className="icon-btn" aria-label="概要へ" onClick={() => navigate(`/t/${trip.id}`)}>
-          <Icon name="back" />
-        </button>
-        <div className="title-sm">旅の記録</div>
-        <SyncBadge />
-        <MoreButton />
-      </div>
+      <TripHeader title="旅の記録" right={<SyncBadge />} />
 
       <div className="card">
         <div className="hstack" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <b>旅の評価</b>
+          <b style={{ fontSize: 15 }}>旅の評価</b>
           <Stars value={trip.rating} readOnly={readOnly} onChange={(v) => void saveTrip({ rating: v })} />
         </div>
         <textarea
@@ -160,7 +153,7 @@ export default function Journal() {
       {tab === 'days' &&
         (entries.length === 0 && phase.phase !== 'past' && phase.phase !== 'ongoing' ? (
           <div className="card">
-            <Empty emoji="📔" title="旅行中・旅行後に記録しましょう" text="写真・感想・訪れた場所を日ごとに残せます。">
+            <Empty icon="book" title="旅行中・旅行後に記録しましょう" text="写真・感想・訪れた場所を日ごとに残せます。">
               {!readOnly && <button className="btn" onClick={() => setOpen({ date: defaultDate })}><Icon name="plus" /> 記録を追加</button>}
             </Empty>
           </div>
@@ -171,7 +164,7 @@ export default function Journal() {
             return (
               <div key={d}>
                 <div className="section-title">
-                  {i + 1}日目 · {fmtDateShort(d)}
+                  <span>{i + 1}日目 · {fmtDateShort(d)}</span>
                   {!readOnly && <button onClick={() => setOpen({ date: d })}>追加</button>}
                 </div>
                 {list.length === 0 && vis.length === 0 ? (
@@ -181,8 +174,8 @@ export default function Journal() {
                     {list.map((e) => (
                       <button key={e.id} className="row" style={{ alignItems: 'flex-start', textAlign: 'left' }} onClick={() => setOpen({ entry: e, date: d })}>
                         <div className="grow">
-                          <div className="label">{e.favorite && '❤️ '}{e.title || e.placeName || '記録'}</div>
-                          {e.placeName && e.title && <div className="sub">📍 {e.placeName}</div>}
+                          <div className="label hstack" style={{ gap: 6 }}>{e.favorite && <Icon name="heart" size={14} fill />}<span>{e.title || e.placeName || '記録'}</span></div>
+                          {e.placeName && e.title && <div className="sub">{e.placeName}</div>}
                           {e.text && <div className="sub" style={{ whiteSpace: 'pre-wrap' }}>{e.text.slice(0, 200)}</div>}
                           {e.photoIds.length > 0 && (
                             <div className="photos" style={{ marginTop: 8 }} onClick={(x) => x.stopPropagation()}>
@@ -194,9 +187,9 @@ export default function Journal() {
                     ))}
                     {vis.map((p) => (
                       <div key={p.id} className="row">
-                        <span>{PLAN_LABEL[p.type].emoji}</span>
+                        <Glyph icon={PLAN_LABEL[p.type].icon} color={PLAN_LABEL[p.type].color} />
                         <div className="grow">
-                          <div className="label">{p.favorite && '❤️ '}{p.title}</div>
+                          <div className="label hstack" style={{ gap: 6 }}>{p.favorite && <Icon name="heart" size={14} fill />}<span>{p.title}</span></div>
                           <div className="sub">訪問済み{p.startTime && ` · ${p.startTime}`}</div>
                         </div>
                       </div>
@@ -210,7 +203,7 @@ export default function Journal() {
 
       {tab === 'photos' &&
         (photos.length === 0 ? (
-          <div className="card"><Empty emoji="📷" title="写真はまだありません" text="記録や予定に追加した写真がここにまとまります。" /></div>
+          <div className="card"><Empty icon="image" title="写真はまだありません" text="記録や予定に追加した写真がここにまとまります。" /></div>
         ) : (
           <div className="photos">
             {photos.map((id) => <Photo key={id} id={id} onOpen={() => setView(id)} />)}
@@ -219,39 +212,39 @@ export default function Journal() {
 
       {tab === 'summary' && (
         <>
-          <div className="section-title">❤️ お気に入り</div>
+          <div className="section-title">お気に入り</div>
           <div className="list">
             {favPlans.length === 0 && entries.every((e) => !e.favorite) && <div className="row"><span className="sub">予定や記録の「お気に入り」がここに表示されます</span></div>}
             {favPlans.map((p) => (
               <a key={p.id} className="row" href={`#/t/${trip.id}/schedule?date=${p.date}&open=${p.id}`}>
-                <span>{PLAN_LABEL[p.type].emoji}</span>
+                <Glyph icon={PLAN_LABEL[p.type].icon} color={PLAN_LABEL[p.type].color} />
                 <div className="grow"><div className="label">{p.title}</div><div className="sub">{fmtDateShort(p.date)}</div></div>
               </a>
             ))}
             {entries.filter((e) => e.favorite).map((e) => (
               <button key={e.id} className="row" onClick={() => setOpen({ entry: e, date: e.date })}>
-                <span>📔</span>
+                <Glyph icon="book" />
                 <div className="grow" style={{ textAlign: 'left' }}><div className="label">{e.title || e.placeName || '記録'}</div><div className="sub">{fmtDateShort(e.date)}</div></div>
               </button>
             ))}
           </div>
 
-          <div className="section-title">📍 訪れた場所（{visited.length}）</div>
+          <div className="section-title">訪れた場所（{visited.length}）</div>
           <div className="list">
             {visited.length === 0 && <div className="row"><span className="sub">予定の「訪問済み」をオンにすると記録されます</span></div>}
             {visited.map((p) => (
               <div key={p.id} className="row">
-                <span>{PLAN_LABEL[p.type].emoji}</span>
-                <div className="grow"><div className="label">{p.title}</div><div className="sub">{fmtDateShort(p.date)}{p.address && ` · ${p.address}`}</div></div>
+                <Glyph icon={PLAN_LABEL[p.type].icon} color={PLAN_LABEL[p.type].color} />
+                <div className="grow"><div className="label">{p.title}</div><div className="sub ellipsis">{fmtDateShort(p.date)}{p.address && ` · ${p.address}`}</div></div>
               </div>
             ))}
           </div>
 
-          <div className="section-title">💴 実際にかかった費用</div>
+          <div className="section-title">実際にかかった費用</div>
           <div className="list">
             {EXPENSE_CATEGORIES.filter((c) => s.byCategory[c]?.confirmed).map((c) => (
               <div key={c} className="row">
-                <span>{EXPENSE_LABEL[c].emoji}</span>
+                <Glyph icon={EXPENSE_LABEL[c].icon} color={EXPENSE_LABEL[c].color} />
                 <div className="grow label">{EXPENSE_LABEL[c].label}</div>
                 <b>{fmtMoney(s.byCategory[c].confirmed, trip.homeCurrency)}</b>
               </div>
@@ -274,7 +267,7 @@ export default function Journal() {
 
       {!readOnly && (
         <button className="fab" aria-label="記録を追加" onClick={() => setOpen({ date: defaultDate })}>
-          <Icon name="plus" />
+          <Icon name="plus" stroke={2.25} />
         </button>
       )}
       {open && <EntrySheet entry={open.entry} date={open.date} onClose={() => setOpen(null)} />}
