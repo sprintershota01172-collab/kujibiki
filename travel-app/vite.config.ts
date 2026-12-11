@@ -1,0 +1,112 @@
+/// <reference types="vitest/config" />
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+
+/** 本番ビルドにだけ Content-Security-Policy を埋め込む（開発時はHMRのインラインスクリプトがあるため除外） */
+function csp(env: Record<string, string>): Plugin {
+  const origin = (u?: string) => {
+    try {
+      return u ? new URL(u).origin : '';
+    } catch {
+      return '';
+    }
+  };
+  const supa = origin(env.VITE_SUPABASE_URL);
+  const ai = origin(env.VITE_AI_PROXY_URL);
+  const connect = [
+    "'self'",
+    'https://open.er-api.com',
+    'https://api.open-meteo.com',
+    'https://geocoding-api.open-meteo.com',
+    'https://nominatim.openstreetmap.org',
+    'https://api.anthropic.com',
+    supa,
+    supa && supa.replace('https://', 'wss://'),
+    ai,
+  ].filter(Boolean);
+  const policy = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org" + (supa ? ' ' + supa : ''),
+    `connect-src ${connect.join(' ')}`,
+    "font-src 'self'",
+    "frame-src blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+  ].join('; ');
+  return {
+    name: 'tabiori-csp',
+    apply: 'build',
+    transformIndexHtml(html) {
+      return html.replace('<!--CSP-->', `<meta http-equiv="Content-Security-Policy" content="${policy}">`);
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  return {
+    base: './',
+    build: {
+      outDir: '../travel',
+      emptyOutDir: true,
+      target: 'es2020',
+      chunkSizeWarningLimit: 900,
+    },
+    plugins: [
+      react(),
+      csp(env),
+      VitePWA({
+        registerType: 'autoUpdate',
+        injectRegister: false,
+        includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg'],
+        manifest: {
+          id: './',
+          name: 'たびおり — 旅のすべてを、ひとつに。',
+          short_name: 'たびおり',
+          description: '旅行の計画・予約・予算・持ち物・記録をひとつにまとめる旅行管理アプリ',
+          lang: 'ja',
+          start_url: './',
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#F2F2F7',
+          theme_color: '#F2F2F7',
+          icons: [
+            { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
+        },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+          importScripts: ['sw-notify.js'],
+          navigateFallback: 'index.html',
+          cleanupOutdatedCaches: true,
+          runtimeCaching: [
+            {
+              // 一度表示した地図タイルはオフラインでも表示できるようにキャッシュ
+              urlPattern: /^https:\/\/(?:[abc]\.)?tile\.openstreetmap\.org\/.*/,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'map-tiles',
+                expiration: { maxEntries: 800, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+          ],
+        },
+      }),
+    ],
+    test: {
+      environment: 'jsdom',
+      setupFiles: ['./tests/setup.ts'],
+      include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
+    },
+  };
+});
