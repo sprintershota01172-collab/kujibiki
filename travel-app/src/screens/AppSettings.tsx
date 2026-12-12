@@ -217,7 +217,9 @@ export default function AppSettings() {
   const { session } = useSession();
   const [name, setName] = useState('');
   const [mapApp, setMapApp] = useState<MapApp>('google');
+  const [autoPhotos, setAutoPhotos] = useState(true);
   useEffect(() => {
+    void getKV<boolean>('autoPhotos', true).then(setAutoPhotos);
     void getKV<string>('userName', '').then(setName);
     void getKV<MapApp>('mapApp', 'google').then(setMapApp);
   }, []);
@@ -263,6 +265,28 @@ export default function AppSettings() {
             void setKV('mapApp', v);
           }}
         />
+      </div>
+
+      <div className="section-title">旅先の写真</div>
+      <div className="list">
+        <label className="row" htmlFor="auto-photos">
+          <div className="grow">
+            <div className="label">目的地・スポットの写真を表示</div>
+            <div className="sub">Wikipedia（Wikimedia Commons）の自由ライセンス写真を、記事名と位置が一致した場合のみ表示します。写真が見つからないときは表示しません。オンにすると目的地名と座標が Wikipedia に送信されます。</div>
+          </div>
+          <span className="toggle">
+            <input
+              id="auto-photos"
+              type="checkbox"
+              checked={autoPhotos}
+              onChange={(e) => {
+                setAutoPhotos(e.target.checked);
+                void setKV('autoPhotos', e.target.checked);
+              }}
+            />
+            <span />
+          </span>
+        </label>
       </div>
 
       <AccountSection />

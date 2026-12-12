@@ -19,7 +19,8 @@ import { Sheet } from '../ui/Sheet';
 import { DateField, TimeField, tripDayChips } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
 import { SyncBadge, useTripCtx } from './TripShell';
-import { Glyph, NavBar } from '../ui/kit';
+import { Glyph, NavBar, SectionTitle } from '../ui/kit';
+import { edDate, flightLabel, FlightTicket, PlacePhoto } from '../ui/visual';
 import { fmtDateTime } from '../lib/dates';
 
 function TzSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
@@ -362,106 +363,83 @@ export default function Bookings() {
   if (isValidDate(trip.startDate) && isValidDate(trip.endDate)) for (let d = trip.startDate; d < trip.endDate; d = addDays(d, 1)) nights.push(d);
   const uncovered = hotels.length ? nights.filter((n) => !hotels.some((h) => n >= h.checkInDate && n < h.checkOutDate)) : [];
 
+  const sortedFlights = [...flights].sort((x, y) => (flightTiming(x).depUtc ?? 0) - (flightTiming(y).depUtc ?? 0));
+  const sortedHotels = [...hotels].sort((x, y) => x.checkInDate.localeCompare(y.checkInDate));
+
   return (
-    <div className="screen">
+    <div className="screen bookings">
       <NavBar title="予約" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<SyncBadge />} />
 
-      <div className="section-title" style={{ marginTop: 8 }}>
-        <span>フライト{flights.length > 0 && <span className="faint" style={{ fontWeight: 500 }}> {flights.length}</span>}</span>
-        {!readOnly && <button onClick={() => setFlight('new')}>追加</button>}
-      </div>
+      <SectionTitle en="FLIGHTS" action={readOnly ? undefined : '追加'} onAction={() => setFlight('new')}>
+        フライト{flights.length > 0 && <small style={{ marginLeft: 8 }}>{flights.length}便</small>}
+      </SectionTitle>
       {flights.length === 0 ? (
-        <button className="card tap now-card" onClick={() => !readOnly && setFlight('new')} disabled={readOnly}>
-          <Glyph icon="plane" color={PLAN_LABEL.flight.color} />
-          <div className="grow caption">フライトは未登録です。便名・時刻・座席・eチケットをまとめて保存できます。</div>
+        <button className="res-empty" onClick={() => !readOnly && setFlight('new')} disabled={readOnly}>
+          <Icon name="plane" />
+          <span className="grow">フライトは未登録です。便名・時刻・座席・eチケットをまとめて保存できます。</span>
+          {!readOnly && <span className="link-btn">追加</span>}
         </button>
       ) : (
-        <div className="stack">
-          {flights.map((f) => {
-            const t = flightTiming(f);
-            return (
-              <button key={f.id} className="card tap pass" onClick={() => setFlight(f)} aria-label={`${[f.airline, f.flightNo].filter(Boolean).join(' ') || 'フライト'} ${f.fromCode}から${f.toCode}`}>
-                <div className="pass-top">
-                  <span className="hstack" style={{ gap: 6, minWidth: 0 }}>
-                    <Icon name="plane" size={15} />
-                    <b className="ellipsis">{[f.airline, f.flightNo].filter(Boolean).join(' ') || 'フライト'}</b>
-                    <span className="faint">{fmtDateShort(f.depDate)}</span>
-                  </span>
-                  {f.bookingRef ? <span className="badge ok">予約 {f.bookingRef}</span> : <span className="badge warn">番号未登録</span>}
-                </div>
-                <div className="pass-route">
-                  <div>
-                    <div className="code">{f.fromCode || '—'}</div>
-                    <div className="tm">{f.depTime || '--:--'}</div>
-                    <div className="caption ellipsis">{f.depTerminal || f.fromName}</div>
-                  </div>
-                  <div className="pass-mid">
-                    <span className="caption">{t.minutes !== null && t.minutes > 0 ? fmtDuration(t.minutes) : ''}</span>
-                    <span className="pass-line"><Icon name="plane" size={14} /></span>
-                    <span className="caption">{f.depTz !== f.arrTz ? `${offsetLabel(f.depTz)}→${offsetLabel(f.arrTz)}` : ''}</span>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div className="code">{f.toCode || '—'}</div>
-                    <div className="tm">
-                      {f.arrTime || '--:--'}
-                      {t.dayShift !== 0 && <sup>{t.dayShift > 0 ? `+${t.dayShift}` : t.dayShift}</sup>}
-                    </div>
-                    <div className="caption ellipsis">{f.arrTerminal || f.toName}</div>
-                  </div>
-                </div>
-                {(f.seat || f.baggage || f.attachmentIds.length > 0 || f.price !== null) && (
-                  <div className="pass-foot">
-                    {f.seat && <span><small>座席</small>{f.seat}</span>}
-                    {f.baggage && <span><small>荷物</small>{f.baggage}</span>}
-                    {f.price !== null && <span><small>料金</small>{fmtMoney(f.price, f.currency)}</span>}
-                    {f.attachmentIds.length > 0 && <span className="accent"><small>添付</small><Icon name="doc" size={13} />{f.attachmentIds.length}</span>}
-                  </div>
-                )}
-              </button>
-            );
-          })}
+        <div className="res-stack">
+          {sortedFlights.map((f, i) => (
+            <FlightTicket key={f.id} f={f} label={flightLabel(i, sortedFlights.length)} onOpen={() => setFlight(f)} />
+          ))}
         </div>
       )}
 
-      <div className="section-title">
-        <span>ホテル{hotels.length > 0 && <span className="faint" style={{ fontWeight: 500 }}> {hotels.length}</span>}</span>
-        {!readOnly && <button onClick={() => setHotel('new')}>追加</button>}
-      </div>
+      <SectionTitle en="STAYS" action={readOnly ? undefined : '追加'} onAction={() => setHotel('new')}>
+        ホテル{hotels.length > 0 && <small style={{ marginLeft: 8 }}>{hotels.length}軒</small>}
+      </SectionTitle>
       {hotels.length === 0 ? (
-        <button className="card tap now-card" onClick={() => !readOnly && setHotel('new')} disabled={readOnly}>
-          <Glyph icon="bed" color={PLAN_LABEL.hotel.color} />
-          <div className="grow caption">ホテルは未登録です。複数のホテルを移動する旅行にも対応しています。</div>
+        <button className="res-empty" onClick={() => !readOnly && setHotel('new')} disabled={readOnly}>
+          <Icon name="bed" />
+          <span className="grow">ホテルは未登録です。複数のホテルを移動する旅行にも対応しています。</span>
+          {!readOnly && <span className="link-btn">追加</span>}
         </button>
       ) : (
-        <div className="stack">
-          {hotels.map((h) => {
+        <div className="res-stack">
+          {sortedHotels.map((h) => {
             const n = diffDays(h.checkInDate, h.checkOutDate);
             const map = placeUrl({ ...h, title: h.name });
             const tel = telUrl(h.phone);
             const site = safeUrl(h.url);
+            const ci = edDate(h.checkInDate);
+            const co = edDate(h.checkOutDate);
             return (
-              <div key={h.id} className="card flush">
+              <article key={h.id} className="stay-card">
+                {isLatLng(h.lat, h.lng) && <PlacePhoto name={h.name} lat={h.lat} lng={h.lng} className="wide" />}
                 <button className="hotel-main" onClick={() => setHotel(h)} aria-label={`${h.name}を開く`}>
-                  <Glyph icon="bed" color={PLAN_LABEL.hotel.color} size="lg" />
-                  <div className="grow">
-                    <div className="hstack" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                      <b className="hotel-name">{h.name}</b>
-                      {h.bookingRef ? <span className="badge ok">予約済</span> : <span className="badge warn">番号未登録</span>}
-                    </div>
-                    <div className="hotel-dates">
-                      <span><small>チェックイン</small>{fmtDateShort(h.checkInDate)} {h.checkInTime}</span>
-                      <span><small>チェックアウト</small>{fmtDateShort(h.checkOutDate)} {h.checkOutTime}</span>
-                      <span><small>泊数</small>{n}泊</span>
-                    </div>
-                    {(h.roomType || h.bookingRef || h.price !== null || h.attachmentIds.length > 0) && (
-                      <div className="hstack wrap" style={{ marginTop: 8, gap: 4 }}>
-                        {h.roomType && <span className="badge">{h.roomType}</span>}
-                        {h.bookingRef && <span className="badge">#{h.bookingRef}</span>}
-                        {h.price !== null && <span className="badge">{fmtMoney(h.price, h.currency)}</span>}
-                        {h.attachmentIds.length > 0 && <span className="badge accent"><Icon name="doc" />{h.attachmentIds.length}</span>}
-                      </div>
-                    )}
-                  </div>
+                  <span className="hstack" style={{ justifyContent: 'space-between' }}>
+                    <span className="eyebrow">
+                      STAY <span className="ja">· {n > 0 ? `${n}泊` : '宿泊'}</span>
+                    </span>
+                    {h.bookingRef ? <span className="badge ok">予約済</span> : <span className="badge warn">番号未登録</span>}
+                  </span>
+                  <b className="hotel-name">{h.name}</b>
+                  {h.address && <span className="caption ellipsis">{h.address.split(',')[0]}</span>}
+                  <span className="stay-io">
+                    <span>
+                      <small>CHECK-IN</small>
+                      <b>{ci ? ci.md : '—'}</b>
+                      <em>{ci?.wd} {h.checkInTime}</em>
+                    </span>
+                    <i aria-hidden="true">
+                      <span>{n > 0 ? `${n} NIGHT${n > 1 ? 'S' : ''}` : ''}</span>
+                    </i>
+                    <span className="r">
+                      <small>CHECK-OUT</small>
+                      <b>{co ? co.md : '—'}</b>
+                      <em>{co?.wd} {h.checkOutTime}</em>
+                    </span>
+                  </span>
+                  {(h.roomType || h.bookingRef || h.price !== null || h.attachmentIds.length > 0) && (
+                    <span className="hstack wrap" style={{ marginTop: 12, gap: 4 }}>
+                      {h.roomType && <span className="badge">{h.roomType}</span>}
+                      {h.bookingRef && <span className="badge">#{h.bookingRef}</span>}
+                      {h.price !== null && <span className="badge">{fmtMoney(h.price, h.currency)}</span>}
+                      {h.attachmentIds.length > 0 && <span className="badge accent"><Icon name="doc" />{h.attachmentIds.length}</span>}
+                    </span>
+                  )}
                 </button>
                 {(map || tel || site) && (
                   <div className="action-bar">
@@ -470,7 +448,7 @@ export default function Bookings() {
                     {site && <a href={site} target="_blank" rel="noopener noreferrer"><Icon name="globe" />サイト</a>}
                   </div>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>

@@ -29,6 +29,9 @@ export function Wheel({ count, value, onChange, label, format = pad2, unit }: { 
   const settled = useRef(value); // ホイールが止まっている（向かっている）値
   const timer = useRef<number | undefined>(undefined);
   const touching = useRef(false);
+  // ボタン操作などで回している最中の目標位置。到着するまでは途中の値を確定しない
+  const pending = useRef<number | null>(null);
+  const pendingTimer = useRef<number | undefined>(undefined);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -47,6 +50,10 @@ export function Wheel({ count, value, onChange, label, format = pad2, unit }: { 
   const settle = () => {
     const el = ref.current;
     if (!el) return;
+    if (pending.current !== null) {
+      if (Math.abs(el.scrollTop - pending.current * ITEM) > 2) return;
+      pending.current = null;
+    }
     const idx = Math.round(el.scrollTop / ITEM);
     const v = mod(idx, count);
     const copy = Math.floor(idx / count);
@@ -75,7 +82,10 @@ export function Wheel({ count, value, onChange, label, format = pad2, unit }: { 
       window.clearTimeout(timer.current);
       settle();
     };
-    const onTouchStart = () => (touching.current = true);
+    const onTouchStart = () => {
+      touching.current = true;
+      pending.current = null; // 指で触ったら指の操作を優先
+    };
     const onTouchEnd = () => {
       touching.current = false;
       window.clearTimeout(timer.current);
@@ -88,6 +98,7 @@ export function Wheel({ count, value, onChange, label, format = pad2, unit }: { 
     el.addEventListener('touchcancel', onTouchEnd, { passive: true });
     return () => {
       window.clearTimeout(timer.current);
+      window.clearTimeout(pendingTimer.current);
       el.removeEventListener('scroll', onScroll);
       el.removeEventListener('scrollend', onEnd);
       el.removeEventListener('touchstart', onTouchStart);
@@ -107,7 +118,16 @@ export function Wheel({ count, value, onChange, label, format = pad2, unit }: { 
     const base = cur - mod(cur, count);
     const target = [base + value - count, base + value, base + value + count].reduce((a, b) => (Math.abs(b - cur) < Math.abs(a - cur) ? b : a));
     setLiveIdx(target);
+    pending.current = target;
     el.scrollTo({ top: target * ITEM, behavior: 'smooth' });
+    // アニメーションが途中で止まっても、最終的に目標位置へ揃える
+    window.clearTimeout(pendingTimer.current);
+    pendingTimer.current = window.setTimeout(() => {
+      if (pending.current === target && ref.current) {
+        ref.current.scrollTop = target * ITEM;
+        pending.current = null;
+      }
+    }, 900);
   }, [value, count]);
 
   const step = (d: number) => onChange(mod(value + d, count));

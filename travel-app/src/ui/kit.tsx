@@ -17,10 +17,11 @@ export function useScrolled(threshold = 4): boolean {
  * 画面上部の共通ナビゲーションバー（iOS 標準の 44pt 相当）。
  * 左: 戻る / 中央: 画面名＋補足 / 右: 画面固有の操作
  */
-export function NavBar({ title, sub, backLabel, onBack, left, right }: { title?: ReactNode; sub?: ReactNode; backLabel?: string; onBack?: () => void; left?: ReactNode; right?: ReactNode }) {
-  const scrolled = useScrolled();
+export function NavBar({ title, sub, backLabel, onBack, left, right, over }: { title?: ReactNode; sub?: ReactNode; backLabel?: string; onBack?: () => void; left?: ReactNode; right?: ReactNode; over?: boolean }) {
+  // over: 大判写真の上に重ねる（写真を過ぎるまでは透明・白文字）
+  const scrolled = useScrolled(over ? 180 : 4);
   return (
-    <header className={`nav${scrolled ? ' scrolled' : ''}`}>
+    <header className={`nav${over ? ' over' : ''}${scrolled ? ' scrolled' : ''}`}>
       <div className="nav-side">
         {left ??
           (onBack && (
@@ -50,10 +51,17 @@ export function Glyph({ icon, color, size, solid, className = '', label }: { ico
 }
 
 /** セクション見出し（右に「すべて」などの操作） */
-export function SectionTitle({ children, action, onAction, id }: { children: ReactNode; action?: string; onAction?: () => void; id?: string }) {
+export function SectionTitle({ children, action, onAction, id, en }: { children: ReactNode; action?: string; onAction?: () => void; id?: string; en?: string }) {
   return (
-    <div className="section-title" id={id}>
-      <span>{children}</span>
+    <div className={`section-title${en ? ' has-en' : ''}`} id={id}>
+      {en ? (
+        <span>
+          <em className="eyebrow">{en}</em>
+          <span>{children}</span>
+        </span>
+      ) : (
+        <span>{children}</span>
+      )}
       {action && onAction && <button onClick={onAction}>{action}</button>}
     </div>
   );

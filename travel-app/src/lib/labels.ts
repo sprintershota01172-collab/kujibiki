@@ -4,25 +4,25 @@ import type { IconName } from '../ui/Icon';
 
 /** 種類ごとの表示。color は落ち着いたトーンで統一（背景は色の薄い面として使う） */
 export const PLAN_LABEL: Record<PlanType, { label: string; emoji: string; icon: IconName; color: string }> = {
-  flight: { label: '飛行機', emoji: '✈️', icon: 'plane', color: '#3366D6' },
-  train: { label: '電車', emoji: '🚆', icon: 'train', color: '#1E8A9C' },
-  bus: { label: 'バス', emoji: '🚌', icon: 'bus', color: '#2F9461' },
-  car: { label: 'レンタカー', emoji: '🚗', icon: 'car', color: '#5B57C9' },
-  hotel: { label: 'ホテル', emoji: '🏨', icon: 'bed', color: '#8452C2' },
-  restaurant: { label: 'レストラン', emoji: '🍽️', icon: 'utensils', color: '#D07A1F' },
-  sightseeing: { label: '観光', emoji: '📍', icon: 'landmark', color: '#D0435C' },
-  shopping: { label: 'ショッピング', emoji: '🛍️', icon: 'shopping', color: '#BC4A86' },
-  free: { label: '自由時間', emoji: '☕️', icon: 'coffee', color: '#7B8089' },
+  flight: { label: '飛行機', emoji: '✈️', icon: 'plane', color: '#2C5596' },
+  train: { label: '電車', emoji: '🚆', icon: 'train', color: '#3E6E8E' },
+  bus: { label: 'バス', emoji: '🚌', icon: 'bus', color: '#5B7B6E' },
+  car: { label: 'レンタカー', emoji: '🚗', icon: 'car', color: '#4B5878' },
+  hotel: { label: 'ホテル', emoji: '🏨', icon: 'bed', color: '#A4864F' },
+  restaurant: { label: 'レストラン', emoji: '🍽️', icon: 'utensils', color: '#9C5B3B' },
+  sightseeing: { label: '観光', emoji: '📍', icon: 'landmark', color: '#7A3B4A' },
+  shopping: { label: 'ショッピング', emoji: '🛍️', icon: 'shopping', color: '#8A6A8E' },
+  free: { label: '自由時間', emoji: '☕️', icon: 'coffee', color: '#7C8088' },
   other: { label: 'その他', emoji: '📝', icon: 'note', color: '#646B75' },
 };
 
 export const EXPENSE_LABEL: Record<ExpenseCategory, { label: string; emoji: string; icon: IconName; color: string }> = {
   flight: { label: '航空券', emoji: '✈️', icon: 'plane', color: '#3366D6' },
-  hotel: { label: 'ホテル', emoji: '🏨', icon: 'bed', color: '#8452C2' },
+  hotel: { label: 'ホテル', emoji: '🏨', icon: 'bed', color: '#A4864F' },
   food: { label: '食事', emoji: '🍽️', icon: 'utensils', color: '#D07A1F' },
   transport: { label: '交通費', emoji: '🚆', icon: 'train', color: '#1E8A9C' },
   activity: { label: '観光・アクティビティ', emoji: '🎡', icon: 'landmark', color: '#D0435C' },
-  shopping: { label: 'ショッピング', emoji: '🛍️', icon: 'shopping', color: '#BC4A86' },
+  shopping: { label: 'ショッピング', emoji: '🛍️', icon: 'shopping', color: '#8A6A8E' },
   souvenir: { label: 'お土産', emoji: '🎁', icon: 'gift', color: '#B8901A' },
   telecom: { label: '通信費', emoji: '📶', icon: 'wifi', color: '#2F86C4' },
   insurance: { label: '保険', emoji: '🛡️', icon: 'shield', color: '#2F9461' },
@@ -56,17 +56,18 @@ export const DOC_LABEL: Record<DocType, { label: string; emoji: string; icon: Ic
 
 /** 表紙の色（同系色のごく浅い濃淡。派手なグラデーションにはしない） */
 export const GRADIENTS = [
-  'linear-gradient(160deg,#2C4C80 0%,#36598F 100%)',
-  'linear-gradient(160deg,#7A3341 0%,#88404D 100%)',
-  'linear-gradient(160deg,#1F5A52 0%,#286A60 100%)',
-  'linear-gradient(160deg,#8A5218 0%,#9A6026 100%)',
-  'linear-gradient(160deg,#30354F 0%,#3C425F 100%)',
-  'linear-gradient(160deg,#573A70 0%,#64477E 100%)',
-  'linear-gradient(160deg,#94412F 0%,#A24E3B 100%)',
-  'linear-gradient(160deg,#1B3A55 0%,#244866 100%)',
+  // 写真が無いときの旅のテーマ色（深い色の単色に近いグラデーション。上に金の織り柄を重ねる）
+  'linear-gradient(170deg,#0F2042 0%,#16294D 100%)',
+  'linear-gradient(170deg,#3B1C24 0%,#4A2530 100%)',
+  'linear-gradient(170deg,#11302C 0%,#173C37 100%)',
+  'linear-gradient(170deg,#3D2A14 0%,#4B341A 100%)',
+  'linear-gradient(170deg,#1D2233 0%,#262C40 100%)',
+  'linear-gradient(170deg,#2A1F3A 0%,#342848 100%)',
+  'linear-gradient(170deg,#3E1F17 0%,#4C281F 100%)',
+  'linear-gradient(170deg,#0E2536 0%,#143044 100%)',
 ];
 
-export const TRAVELER_COLORS = ['#3366D6', '#D07A1F', '#2F9461', '#D0435C', '#8452C2', '#1E8A9C', '#B8901A', '#7B8089'];
+export const TRAVELER_COLORS = ['#2C5596', '#9C5B3B', '#5B7B6E', '#7A3B4A', '#8A6A8E', '#3E6E8E', '#A4864F', '#7C8088'];
 
 /** 主要通貨（為替APIが対応するISO 4217コード） */
 export const CURRENCIES: { code: string; name: string; symbol: string; digits: number }[] = [

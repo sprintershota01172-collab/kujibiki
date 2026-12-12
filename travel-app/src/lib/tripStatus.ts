@@ -38,3 +38,18 @@ export function coverStyle(t: Pick<Trip, 'cover'>, photoUrl?: string | null): Re
   const idx = t.cover.kind === 'gradient' ? t.cover.value : 0;
   return { backgroundImage: GRADIENTS[((idx % GRADIENTS.length) + GRADIENTS.length) % GRADIENTS.length] };
 }
+
+/** 目的地の表記（「台北, 台湾」→「台北」）。未設定なら旅行名 */
+export function destTitle(trip: Pick<Trip, 'destination' | 'name'>): string {
+  return (trip.destination || '').split(/[,、，]/)[0].trim() || trip.name;
+}
+
+export type NodeKind = 'move' | 'stay' | 'plan';
+/** 旅程の節点の種類: 移動 / 滞在（宿） / 予定 */
+export function nodeKind(kind: string, planType?: string): NodeKind {
+  if (kind === 'flight-dep' || kind === 'flight-arr') return 'move';
+  if (kind === 'checkin' || kind === 'checkout' || kind === 'stay') return 'stay';
+  if (planType === 'flight' || planType === 'train' || planType === 'bus' || planType === 'car') return 'move';
+  if (planType === 'hotel') return 'stay';
+  return 'plan';
+}

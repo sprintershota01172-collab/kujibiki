@@ -31,6 +31,18 @@ const srv = http.createServer((req, res) => {
   await ctx.route(/open\.er-api\.com/, (r) => r.fulfill({ json: { result: 'success', base_code: 'JPY', time_last_update_unix: Math.floor(Date.now() / 1000), rates: { JPY: 1, TWD: 0.21, USD: 0.0066 } } }));
   await ctx.route(/geocoding-api|nominatim/, (r) => r.abort());
   await ctx.route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN89+7dfwAJUAPTLG6tygAAAABJRU5ErkJggg==', 'base64') }));
+  // 目的地写真（Wikipedia）のモック。PHOTO_FIXTURE に画像ファイルを指定すると、その画像を写真として表示する
+  const PHOTO = process.env.PHOTO_FIXTURE && fs.existsSync(process.env.PHOTO_FIXTURE) ? fs.readFileSync(process.env.PHOTO_FIXTURE) : Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk2Lj7PwAEpgJdBEzl1gAAAABJRU5ErkJggg==', 'base64');
+  const PHOTOS = { '台北': [25.04, 121.56, 'Taipei_skyline_view.jpg'], '国立故宮博物院': [25.1024, 121.5485, 'National_Palace_Museum_Taipei.jpg'] };
+  await ctx.route(/wikipedia\.org/, (r) => {
+    const u = new URL(r.request().url());
+    const titles = u.searchParams.get('titles') || '';
+    if (u.searchParams.get('prop') === 'imageinfo') return r.fulfill({ json: { query: { pages: [{ title: titles, imageinfo: [{ extmetadata: { Artist: { value: '<a href="#">Sample Photographer</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] }] } } });
+    const hit = PHOTOS[titles];
+    if (!hit) return r.fulfill({ json: { query: { pages: [{ title: titles, missing: true }] } } });
+    r.fulfill({ json: { query: { pages: [{ title: titles, coordinates: [{ lat: hit[0], lon: hit[1] }], pageimage: hit[2], thumbnail: { source: `https://upload.wikimedia.org/test/${hit[2]}`, width: 1600, height: 1060 }, original: { source: `https://upload.wikimedia.org/test/${hit[2]}`, width: 4000, height: 2650 } }] } } });
+  });
+  await ctx.route(/upload\.wikimedia\.org/, (r) => r.fulfill({ status: 200, contentType: process.env.PHOTO_FIXTURE ? 'image/jpeg' : 'image/png', body: PHOTO }));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
