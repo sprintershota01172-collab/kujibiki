@@ -3,7 +3,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { diffDays, eachDate, fmtDate, fmtDuration, toMinutes } from '../lib/dates';
+import { diffDays, eachDate, fmtDate, fmtDateShort, fmtDuration, toMinutes } from '../lib/dates';
 import { getKV } from '../lib/db';
 import { directionsUrl, fmtKm, isLatLng, MODE_LABEL, type MapApp } from '../lib/geo';
 import { fmtMoney, PLAN_LABEL } from '../lib/labels';
@@ -14,7 +14,7 @@ import type { Flight, Plan } from '../lib/types';
 import { getWeather, weatherLabel } from '../lib/weather';
 import { Empty } from '../ui/form';
 import { NavBar } from '../ui/kit';
-import { edDate, PlacePhoto } from '../ui/visual';
+import { mdw, PlacePhoto } from '../ui/visual';
 import { useAsync, useTripRows } from '../ui/hooks';
 import { Icon, type IconName } from '../ui/Icon';
 import { navigate, useRoute } from '../ui/router';
@@ -87,12 +87,11 @@ function PlanCard({ plan, warnings, onOpen, readOnly, pos }: { plan: Plan; warni
 function BookingRow({ it, flights, pos, onOpen }: { it: TimelineItem; flights: Flight[]; pos: RowPos; onOpen: () => void }) {
   const kind = nodeKind(it.kind);
   const f = it.kind === 'flight-dep' || it.kind === 'flight-arr' ? flights.find((x) => x.id === it.refId) : undefined;
-  const label =
-    it.kind === 'flight-dep' ? ['DEPARTURE', '出発'] : it.kind === 'flight-arr' ? ['ARRIVAL', '到着'] : it.kind === 'checkin' ? ['CHECK-IN', 'チェックイン'] : ['CHECK-OUT', 'チェックアウト'];
+  const label = it.kind === 'flight-dep' ? '出発' : it.kind === 'flight-arr' ? '到着' : it.kind === 'checkin' ? 'チェックイン' : 'チェックアウト';
   return (
     <div className={`it-row booking ${kind}${pos.first ? ' first' : ''}${pos.last ? ' last' : ''}`}>
       <div className="it-line">
-        <button className="it-main" onClick={onOpen} aria-label={`${label[1]} ${f ? [f.airline, f.flightNo].filter(Boolean).join(' ') : it.sub}`}>
+        <button className="it-main" onClick={onOpen} aria-label={`${label} ${f ? [f.airline, f.flightNo].filter(Boolean).join(' ') : it.sub}`}>
           <span className="it-time">{it.time ? <b>{it.time}</b> : <b className="faint">--:--</b>}</span>
           <span className="it-rail" aria-hidden="true">
             <span className="it-node">
@@ -100,9 +99,7 @@ function BookingRow({ it, flights, pos, onOpen }: { it: TimelineItem; flights: F
             </span>
           </span>
           <span className="it-body">
-            <span className="eyebrow">
-              {label[0]} <span className="ja">· {label[1]}</span>
-            </span>
+            <span className="it-type">{label}</span>
             {f ? (
               <>
                 <span className="it-route">
@@ -118,7 +115,7 @@ function BookingRow({ it, flights, pos, onOpen }: { it: TimelineItem; flights: F
                 </span>
               </>
             ) : (
-              <b className="it-title stay-name">{it.sub}</b>
+              <b className="it-title">{it.sub}</b>
             )}
           </span>
         </button>
@@ -234,7 +231,6 @@ export default function Schedule() {
   const countByDay = (d: string) => plans.filter((p) => p.date === d).length;
   const outOfOrder = warnings.some((w) => w.message.includes('後ろに並んで'));
   const dayIdx = days.indexOf(date);
-  const ed = edDate(date);
   const tonight = hotelForNight(date, hotels);
   const go = (delta: number) => {
     const n = dayIdx + delta;
@@ -294,7 +290,7 @@ export default function Schedule() {
 
       <div className="day-strip" role="tablist" aria-label="日付">
         {days.map((d, i) => {
-          const e = edDate(d);
+          const e = mdw(d);
           return (
             <button
               key={d}
@@ -305,14 +301,14 @@ export default function Schedule() {
                 setDir(i > dayIdx ? 'next' : 'prev');
                 setDate(d);
               }}
-              aria-label={`${i + 1}日目 ${fmtDate(d)}`}
+              aria-label={`${i + 1}日目 ${fmtDate(d)}${countByDay(d) ? ` 予定${countByDay(d)}件` : ''}`}
             >
-              <small>DAY {i + 1}</small>
-              <b>{e?.md}</b>
-              <span>
-                {e?.wd}
-                {countByDay(d) > 0 && <i className="n">{countByDay(d)}</i>}
-              </span>
+              <small>{d === phase.today ? '今日' : `${i + 1}日目`}</small>
+              <b>
+                {e?.md}
+                <em>{e?.wd}</em>
+              </b>
+              {countByDay(d) > 0 && <i className="n" aria-hidden="true" />}
             </button>
           );
         })}
@@ -322,10 +318,7 @@ export default function Schedule() {
         <div key={date} className={`itin-day ${dir}`}>
           <div className="day-head">
             <div style={{ minWidth: 0 }}>
-              <div className="eyebrow">
-                DAY {dayIdx + 1} <span className="ja">/ {days.length} · {ed?.wd}</span>
-              </div>
-              <h2>{fmtDate(date)}</h2>
+              <h2 className="sr-only">{`${dayIdx + 1}日目 ${fmtDate(date)}`}</h2>
               <div className="caption">
                 {dayWx && (
                   <span className="wx-inline">
@@ -377,7 +370,7 @@ export default function Schedule() {
                     <button className={`it-row tonight stay last${entries.length === 0 ? ' first' : ''}`} onClick={() => navigate(`/t/${trip.id}/bookings`)} aria-label={`今夜の宿 ${tonight.name}`}>
                       <span className="it-line">
                         <span className="it-time">
-                          <b>{tonight.checkInDate === date ? tonight.checkInTime || 'IN' : '—'}</b>
+                          {tonight.checkInDate === date && tonight.checkInTime && <b>{tonight.checkInTime}</b>}
                         </span>
                         <span className="it-rail" aria-hidden="true">
                           <span className="it-node">
@@ -385,12 +378,10 @@ export default function Schedule() {
                           </span>
                         </span>
                         <span className="it-body">
-                          <span className="eyebrow">
-                            TONIGHT <span className="ja">· 今夜の宿</span>
-                          </span>
-                          <b className="it-title stay-name">{tonight.name}</b>
+                          <span className="it-type">今夜の宿</span>
+                          <b className="it-title">{tonight.name}</b>
                           <span className="caption ellipsis">
-                            {diffDays(tonight.checkInDate, date) + 1}泊目 / {diffDays(tonight.checkInDate, tonight.checkOutDate)}泊 · OUT {edDate(tonight.checkOutDate)?.md} {tonight.checkOutTime}
+                            {diffDays(tonight.checkInDate, tonight.checkOutDate)}泊中{diffDays(tonight.checkInDate, date) + 1}泊目 · {fmtDateShort(tonight.checkOutDate)} {tonight.checkOutTime}まで
                           </span>
                         </span>
                       </span>

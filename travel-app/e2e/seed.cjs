@@ -1,5 +1,5 @@
 /* eslint-disable */
-// 画面確認用のサンプル旅行データ（たびおりの書き出し形式）。日付は実行日を基準に生成する。
+// 画面確認用のサンプル旅行データ（タビの書き出し形式）。日付は実行日を基準に生成する。
 let n = 0;
 const id = (p) => `${p}-${String(++n).padStart(4, '0')}-0000-4000-8000-000000000000`.slice(0, 36);
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

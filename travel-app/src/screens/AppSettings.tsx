@@ -175,7 +175,7 @@ function DataSection() {
           <Glyph icon="upload" color="#2d5be3" />
           <div className="grow">
             <div className="label">旅行ファイルを読み込む</div>
-            <div className="sub">「書き出し」で作った .tabiori.json ファイル</div>
+            <div className="sub">「書き出し」で作った旅行ファイル（.json）</div>
           </div>
         </button>
         <div className="row">
@@ -248,7 +248,7 @@ export default function AppSettings() {
       <div className="card form">
         <Field label="表示名" hint="共有中の旅行で「誰が更新したか」に表示されます" htmlFor="me-name">
           <div className="hstack" style={{ gap: 8 }}>
-            <input id="me-name" className="input" value={name} maxLength={40} placeholder="例: たびお" onChange={(e) => setName(e.target.value)} />
+            <input id="me-name" className="input" value={name} maxLength={40} placeholder="例: たろう" onChange={(e) => setName(e.target.value)} />
             <button className="btn small" style={{ minHeight: 46 }} onClick={saveName}>保存</button>
           </div>
         </Field>
@@ -295,7 +295,7 @@ export default function AppSettings() {
 
       <div className="section-title">このアプリについて</div>
       <div className="list">
-        <div className="row"><div className="grow label">たびおり</div><span className="sub">v{APP_VERSION}</span></div>
+        <div className="row"><div className="grow label">タビ</div><span className="sub">v{APP_VERSION}</span></div>
         <div className="row">
           <div className="grow sub">
             地図 © OpenStreetMap contributors／天気・地名検索 Open-Meteo／為替 ExchangeRate-API（open.er-api.com）／場所検索 Nominatim。

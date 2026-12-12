@@ -53,7 +53,7 @@ export function parseBundle(text: string): TripBundle {
   } catch {
     throw new Error('ファイルを読み込めません（JSONではありません）');
   }
-  if (!isObj(data) || data.format !== BUNDLE_FORMAT || data.version !== 1) throw new Error('たびおりの旅行データではありません');
+  if (!isObj(data) || data.format !== BUNDLE_FORMAT || data.version !== 1) throw new Error('タビの旅行データではありません');
   const trip = data.trip;
   if (!isObj(trip) || typeof trip.id !== 'string' || typeof trip.name !== 'string' || typeof trip.startDate !== 'string') throw new Error('旅行データが壊れています');
   if (!isObj(data.tables) || !isObj(data.blobs)) throw new Error('旅行データが壊れています');

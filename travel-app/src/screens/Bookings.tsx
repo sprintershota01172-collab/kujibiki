@@ -20,7 +20,7 @@ import { DateField, TimeField, tripDayChips } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
 import { SyncBadge, useTripCtx } from './TripShell';
 import { Glyph, NavBar, SectionTitle } from '../ui/kit';
-import { edDate, flightLabel, FlightTicket, PlacePhoto } from '../ui/visual';
+import { flightLabel, FlightTicket, mdw, PlacePhoto } from '../ui/visual';
 import { fmtDateTime } from '../lib/dates';
 
 function TzSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
@@ -370,8 +370,8 @@ export default function Bookings() {
     <div className="screen bookings">
       <NavBar title="予約" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<SyncBadge />} />
 
-      <SectionTitle en="FLIGHTS" action={readOnly ? undefined : '追加'} onAction={() => setFlight('new')}>
-        フライト{flights.length > 0 && <small style={{ marginLeft: 8 }}>{flights.length}便</small>}
+      <SectionTitle action={readOnly ? undefined : '追加'} onAction={() => setFlight('new')}>
+        フライト{flights.length > 0 && <small>{flights.length}便</small>}
       </SectionTitle>
       {flights.length === 0 ? (
         <button className="res-empty" onClick={() => !readOnly && setFlight('new')} disabled={readOnly}>
@@ -387,8 +387,8 @@ export default function Bookings() {
         </div>
       )}
 
-      <SectionTitle en="STAYS" action={readOnly ? undefined : '追加'} onAction={() => setHotel('new')}>
-        ホテル{hotels.length > 0 && <small style={{ marginLeft: 8 }}>{hotels.length}軒</small>}
+      <SectionTitle action={readOnly ? undefined : '追加'} onAction={() => setHotel('new')}>
+        ホテル{hotels.length > 0 && <small>{hotels.length}軒</small>}
       </SectionTitle>
       {hotels.length === 0 ? (
         <button className="res-empty" onClick={() => !readOnly && setHotel('new')} disabled={readOnly}>
@@ -403,39 +403,36 @@ export default function Bookings() {
             const map = placeUrl({ ...h, title: h.name });
             const tel = telUrl(h.phone);
             const site = safeUrl(h.url);
-            const ci = edDate(h.checkInDate);
-            const co = edDate(h.checkOutDate);
+            const ci = mdw(h.checkInDate);
+            const co = mdw(h.checkOutDate);
             return (
               <article key={h.id} className="stay-card">
                 {isLatLng(h.lat, h.lng) && <PlacePhoto name={h.name} lat={h.lat} lng={h.lng} className="wide" />}
                 <button className="hotel-main" onClick={() => setHotel(h)} aria-label={`${h.name}を開く`}>
-                  <span className="hstack" style={{ justifyContent: 'space-between' }}>
-                    <span className="eyebrow">
-                      STAY <span className="ja">· {n > 0 ? `${n}泊` : '宿泊'}</span>
-                    </span>
+                  <span className="hotel-top">
+                    <b className="hotel-name">{h.name}</b>
                     {h.bookingRef ? <span className="badge ok">予約済</span> : <span className="badge warn">番号未登録</span>}
                   </span>
-                  <b className="hotel-name">{h.name}</b>
                   {h.address && <span className="caption ellipsis">{h.address.split(',')[0]}</span>}
                   <span className="stay-io">
                     <span>
-                      <small>CHECK-IN</small>
-                      <b>{ci ? ci.md : '—'}</b>
-                      <em>{ci?.wd} {h.checkInTime}</em>
+                      <small>チェックイン</small>
+                      <b>{ci ? `${ci.md}(${ci.wd})` : '—'}</b>
+                      <em>{h.checkInTime || '—'}</em>
                     </span>
                     <i aria-hidden="true">
-                      <span>{n > 0 ? `${n} NIGHT${n > 1 ? 'S' : ''}` : ''}</span>
+                      <span>{n > 0 ? `${n}泊` : ''}</span>
                     </i>
                     <span className="r">
-                      <small>CHECK-OUT</small>
-                      <b>{co ? co.md : '—'}</b>
-                      <em>{co?.wd} {h.checkOutTime}</em>
+                      <small>チェックアウト</small>
+                      <b>{co ? `${co.md}(${co.wd})` : '—'}</b>
+                      <em>{h.checkOutTime || '—'}</em>
                     </span>
                   </span>
                   {(h.roomType || h.bookingRef || h.price !== null || h.attachmentIds.length > 0) && (
-                    <span className="hstack wrap" style={{ marginTop: 12, gap: 4 }}>
+                    <span className="hotel-meta">
                       {h.roomType && <span className="badge">{h.roomType}</span>}
-                      {h.bookingRef && <span className="badge">#{h.bookingRef}</span>}
+                      {h.bookingRef && <span className="badge">予約番号 {h.bookingRef}</span>}
                       {h.price !== null && <span className="badge">{fmtMoney(h.price, h.currency)}</span>}
                       {h.attachmentIds.length > 0 && <span className="badge accent"><Icon name="doc" />{h.attachmentIds.length}</span>}
                     </span>

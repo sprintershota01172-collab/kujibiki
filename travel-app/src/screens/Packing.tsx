@@ -159,7 +159,7 @@ function TaskList() {
         {tasks.map((t: Task) => {
           const overdue = !t.done && t.due && t.due < today;
           return (
-            <div key={t.id} className="row">
+            <div key={t.id} className="row tight">
               <button aria-label={`${t.title}を${t.done ? '未完了' : '完了'}にする`} disabled={readOnly} onClick={() => void updateRecord('tasks', t.id, { done: !t.done })} style={{ minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', marginLeft: -8 }}>
                 <Check on={t.done} />
               </button>
@@ -269,7 +269,7 @@ export default function Packing() {
                   <div className="list-header"><Icon name={PACKING_LABEL[c].icon} />{PACKING_LABEL[c].label}<span className="faint tnum" style={{ marginLeft: 'auto', fontWeight: 500 }}>{list.filter((i) => i.checked).length}/{list.length}</span></div>
                   <div className="list">
                     {list.map((i) => (
-                      <div key={i.id} className="row">
+                      <div key={i.id} className="row tight">
                         <button aria-label={`${i.name}を${i.checked ? '未チェック' : 'チェック'}にする`} aria-pressed={i.checked} disabled={readOnly} onClick={() => void updateRecord('packing', i.id, { checked: !i.checked })} style={{ minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', marginLeft: -8 }}>
                           <Check on={i.checked} />
                         </button>

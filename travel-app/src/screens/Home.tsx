@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { fmtDateShort, nowLabel, toMinutes } from '../lib/dates';
+import { nowLabel, toMinutes } from '../lib/dates';
 import { db } from '../lib/db';
 import { listByTrip, listTrips } from '../lib/repo';
 import { flightTiming, hotelForNight, mergedTimeline } from '../lib/schedule';
@@ -9,7 +9,7 @@ import type { Flight, Hotel, Plan, Trip } from '../lib/types';
 import { useNow } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 import { navigate } from '../ui/router';
-import { EdRange, edDate, flightLabel, FlightTicket, Hero, useTripPhoto } from '../ui/visual';
+import { BrandMark, flightLabel, FlightTicket, Hero, HeroCount, mdw, StayLine, tripDatesLine, useTripPhoto } from '../ui/visual';
 import { TripForm } from './TripForm';
 
 interface TripData {
@@ -42,14 +42,13 @@ function nightsLabel(p: TripPhase): string {
   return p.nights > 0 ? `${p.nights}泊${p.days}日` : '日帰り';
 }
 
-/** 次の旅（または旅行中）の大判ビジュアルと、旅のあらまし */
+/** 次の旅（または旅行中）の大判写真と、旅のあらまし */
 function Feature({ d, now }: { d: TripData; now: number }) {
   const { trip, flights, hotels, plans } = d;
   const p = tripPhase(trip, now);
   const photo = useTripPhoto(trip);
   const ongoing = p.phase === 'ongoing';
   const title = destTitle(trip);
-  const showName = trip.name && trip.name !== title;
   const open = () => navigate(`/t/${trip.id}`);
 
   const focusDate = ongoing ? p.today : trip.startDate;
@@ -60,98 +59,38 @@ function Feature({ d, now }: { d: TripData; now: number }) {
     const t = flightTiming(f).depUtc;
     return t === null || t > now - 3 * 3600000;
   });
-  const flight = nextFlights[0];
+  const flight = p.phase === 'past' ? undefined : nextFlights[0];
   const flightIdx = flight ? flights.indexOf(flight) : -1;
-  const hotel = hotelForNight(focusDate, hotels) ?? hotels.find((h) => h.checkOutDate >= focusDate) ?? hotels[0];
-  const fd = edDate(focusDate);
+  const hotel = p.phase === 'past' ? undefined : (hotelForNight(focusDate, hotels) ?? hotels.find((h) => h.checkOutDate >= focusDate) ?? hotels[0]);
+  const label = trip.name && trip.name !== title ? trip.name : ongoing ? '旅行中' : p.phase === 'past' ? '最近の旅' : '次の旅';
 
   return (
     <>
       <Hero url={photo.url} credit={photo.credit} tone={photo.tone} className="hero-home" onOpen={open} openLabel={`${trip.name}を開く`}>
-        <div className="eyebrow on-photo">
-          {ongoing ? 'NOW TRAVELLING' : p.phase === 'past' ? 'LAST JOURNEY' : 'NEXT JOURNEY'} <span className="ja">· {ongoing ? '旅行中' : p.phase === 'past' ? '最近の旅' : '次の旅'}</span>
-        </div>
-        <h2 className="hero-title">{title}</h2>
-        {showName && <div className="hero-sub">{trip.name}</div>}
-        <div className="hero-dates">
-          <EdRange start={trip.startDate} end={trip.endDate} />
-          {nightsLabel(p) && <span className="hero-nights">{nightsLabel(p)}</span>}
-          {trip._shared === 1 && (
-            <span className="hero-nights">
-              <Icon name="users" size={12} /> 共有
-            </span>
-          )}
+        <div className="hero-head">
+          <div className="hero-main">
+            <div className="eyebrow on-photo">{label}</div>
+            <h2 className="hero-title">{title}</h2>
+            <div className="hero-sub">
+              <span className="ellipsis">{tripDatesLine(trip, p)}</span>
+              {trip._shared === 1 && <Icon name="users" size={13} />}
+            </div>
+          </div>
+          <HeroCount phase={p} />
         </div>
       </Hero>
 
-      <button className="band countdown" onClick={open} aria-label={`${trip.name}を開く`}>
-        {ongoing ? (
-          <>
-            <span className="cd-num display-num">
-              {p.dayIndex}
-              <small>/{p.days}</small>
-            </span>
-            <span className="cd-label">
-              <b>DAY {p.dayIndex}</b>
-              <span>旅行 {p.dayIndex}日目 · 現地 {nowLabel(trip.timezone, now)}</span>
-            </span>
-          </>
-        ) : p.phase === 'upcoming' ? (
-          <>
-            <span className="cd-num display-num">{p.daysUntil === 0 ? '0' : p.daysUntil}</span>
-            <span className="cd-label">
-              <b>{p.daysUntil === 0 ? 'DEPARTURE TODAY' : p.daysUntil === 1 ? 'DAY TO GO' : 'DAYS TO GO'}</b>
-              <span>{p.daysUntil === 0 ? '今日出発です' : p.daysUntil === 1 ? '明日出発' : `出発まであと${p.daysUntil}日`}</span>
-            </span>
-          </>
-        ) : (
-          <span className="cd-label">
-            <b>{p.phase === 'past' ? 'JOURNEY COMPLETE' : 'DATES TO BE SET'}</b>
-            <span>{p.phase === 'past' ? '旅の記録をまとめましょう' : '日程を決めると旅程を組み立てられます'}</span>
-          </span>
-        )}
-        <span className="cd-go" aria-hidden="true">
-          <Icon name="arrow" size={18} />
-        </span>
-      </button>
-
       <div className="brief">
-        {flight && (
-          <section className="brief-block" aria-label="フライト">
-            <FlightTicket f={flight} label={flightLabel(flightIdx, flights.length)} compact onOpen={() => navigate(`/t/${trip.id}/bookings`)} />
-          </section>
-        )}
-        {hotel && (
-          <button className="brief-block stay" onClick={() => navigate(`/t/${trip.id}/bookings`)} aria-label={`${hotel.name}の予約を開く`}>
-            <span className="eyebrow">
-              STAY <span className="ja">· 宿泊</span>
-            </span>
-            <b className="stay-name">{hotel.name}</b>
-            <span className="stay-dates">
-              <span>
-                <small>IN</small>
-                {edDate(hotel.checkInDate)?.md ?? '—'} {hotel.checkInTime}
-              </span>
-              <i aria-hidden="true" />
-              <span>
-                <small>OUT</small>
-                {edDate(hotel.checkOutDate)?.md ?? '—'} {hotel.checkOutTime}
-              </span>
-            </span>
-          </button>
-        )}
-        {fd && (
+        {flight && <FlightTicket f={flight} label={flightLabel(flightIdx, flights.length)} compact onOpen={() => navigate(`/t/${trip.id}/bookings`)} />}
+        {hotel && <StayLine h={hotel} onOpen={() => navigate(`/t/${trip.id}/bookings`)} />}
+        {focusDate && p.phase !== 'past' && (
           <section className="brief-block" aria-label={ongoing ? '今日の予定' : '初日の予定'}>
             <div className="brief-head">
-              <span className="eyebrow">
-                {ongoing ? 'TODAY' : 'DAY 1'} <span className="ja">· {ongoing ? '今日の予定' : '初日の予定'}</span>
-              </span>
-              <span className="brief-date">
-                {fd.md} {fd.wd}
-              </span>
+              <h3>{ongoing ? '今日の予定' : '初日の予定'}</h3>
+              {ongoing && <span className="brief-date">現地 {nowLabel(trip.timezone, now)}</span>}
             </div>
             {upcomingItems.length === 0 ? (
-              <p className="caption" style={{ margin: '6px 0 0' }}>
+              <p className="caption" style={{ margin: 0 }}>
                 {timeline.length ? '今日の予定はすべて終わりました' : '予定はまだありません'}
               </p>
             ) : (
@@ -169,9 +108,9 @@ function Feature({ d, now }: { d: TripData; now: number }) {
         )}
         {d.toBook.length > 0 && p.phase !== 'past' && (
           <section className="brief-block" aria-label="要対応">
-            <span className="eyebrow warn">
-              ACTION <span className="ja">· 要対応 {d.toBook.length}件</span>
-            </span>
+            <div className="brief-head">
+              <h3 className="warn">要対応 {d.toBook.length}件</h3>
+            </div>
             <div className="action-list">
               {d.toBook.slice(0, 3).map((t, i) => (
                 <button key={i} onClick={() => navigate(t.go)}>
@@ -183,40 +122,33 @@ function Feature({ d, now }: { d: TripData; now: number }) {
             </div>
           </section>
         )}
-        <button className="btn" onClick={open}>
-          旅程をひらく <Icon name="arrow" />
-        </button>
       </div>
     </>
   );
 }
 
-/** 一覧の行: 大きな日付と明朝の目的地 */
+/** 一覧の行: 日付・行き先・残り日数 */
 function TripLine({ d, now }: { d: TripData; now: number }) {
   const { trip } = d;
   const p = tripPhase(trip, now);
-  const ed = edDate(trip.startDate);
+  const ed = mdw(trip.startDate);
   const title = destTitle(trip);
   return (
     <button className="trip-line" onClick={() => navigate(`/t/${trip.id}`)} aria-label={`${trip.name}を開く`}>
-      <span className="tl-date">
+      <span className="tl-date" aria-hidden="true">
         {ed ? (
           <>
-            <small>
-              {ed.mon} {ed.year}
-            </small>
-            <b>{ed.day}</b>
+            <small>{ed.y !== new Date(now).getFullYear() ? `${ed.y}` : `${ed.m}月`}</small>
+            <b>{ed.y !== new Date(now).getFullYear() ? `${ed.m}/${ed.d}` : ed.d}</b>
           </>
         ) : (
-          <small>TBD</small>
+          <small>未定</small>
         )}
       </span>
       <span className="tl-main">
         <b className="tl-dest">{title}</b>
         <span className="tl-meta ellipsis">
-          {trip.name !== title ? `${trip.name} · ` : ''}
-          {trip.startDate ? `${fmtDateShort(trip.startDate)}${trip.endDate && trip.endDate !== trip.startDate ? ` – ${fmtDateShort(trip.endDate)}` : ''}` : '日程未定'}
-          {nightsLabel(p) && ` · ${nightsLabel(p)}`}
+          {[trip.name !== title ? trip.name : '', trip.startDate ? nightsLabel(p) : '日程未定'].filter(Boolean).join(' · ')}
         </span>
       </span>
       <span className="tl-side">
@@ -228,8 +160,11 @@ function TripLine({ d, now }: { d: TripData; now: number }) {
           ) : null
         ) : p.phase === 'upcoming' ? (
           <span className="tl-count">
-            <b>{p.daysUntil}</b>
-            <small>DAYS</small>
+            {p.daysUntil === 0 ? '今日' : p.daysUntil === 1 ? '明日' : (
+              <>
+                あと<b>{p.daysUntil}</b>日
+              </>
+            )}
           </span>
         ) : p.phase === 'ongoing' ? (
           <span className="badge gold">旅行中</span>
@@ -245,8 +180,9 @@ function TripLine({ d, now }: { d: TripData; now: number }) {
 function Brand({ onSettings }: { onSettings: () => void }) {
   return (
     <header className="home-top">
-      <span className="wordmark" aria-label="たびおり">
-        TABIORI<small>旅織</small>
+      <span className="wordmark" aria-label="タビ">
+        <BrandMark />
+        タビ
       </span>
       <button className="icon-btn on-photo" aria-label="設定" onClick={onSettings}>
         <Icon name="gear" />
@@ -277,45 +213,38 @@ export function Home() {
       <Brand onSettings={goSettings} />
       {data === undefined && pending !== 0 ? (
         <div className="hero hero-home no-photo">
-          <div className="hero-media">
-            <div className="weave" />
-          </div>
+          <div className="hero-media" />
         </div>
       ) : list.length === 0 ? (
         <>
           <section className="hero hero-home hero-intro no-photo">
-            <div className="hero-media" aria-hidden="true">
-              <div className="weave" />
-            </div>
+            <div className="hero-media" aria-hidden="true" />
             <div className="hero-body">
-              <div className="eyebrow on-photo">
-                WEAVE YOUR JOURNEY <span className="ja">· 旅を、織る</span>
-              </div>
               <h1 className="hero-title">最初の旅行をつくりましょう</h1>
-              <p className="hero-lead">日程・フライト・ホテル・予算・持ち物を、ひとつの旅に美しくまとめます。</p>
+              <p className="hero-lead">日程・フライト・ホテル・予算・持ち物を、ひとつの旅にまとめます。</p>
             </div>
           </section>
           <div className="brief intro">
             <ol className="intro-steps">
               <li>
-                <span className="display-num">01</span>
+                <span className="display-num">1</span>
                 <span>
                   <b>行き先と日程</b>
                   <small>目的地を選ぶと、現地時間・通貨・天気が自動で整います。</small>
                 </span>
               </li>
               <li>
-                <span className="display-num">02</span>
+                <span className="display-num">2</span>
                 <span>
                   <b>フライトとホテル</b>
-                  <small>搭乗券のように、出発・到着とチェックインを一目で。</small>
+                  <small>出発・到着とチェックインを一目で確認できます。</small>
                 </span>
               </li>
               <li>
-                <span className="display-num">03</span>
+                <span className="display-num">3</span>
                 <span>
                   <b>一日ごとの旅程</b>
-                  <small>移動と滞在をつなげて、旅をひとつの物語に。</small>
+                  <small>予定と移動時間を、時刻順に並べて管理します。</small>
                 </span>
               </li>
             </ol>
@@ -331,8 +260,7 @@ export function Home() {
             {rest.length > 0 && (
               <section aria-labelledby="h-up">
                 <h2 className="ed-head" id="h-up">
-                  <span className="eyebrow">UPCOMING</span>
-                  <span>これからの旅</span>
+                  これからの旅<small>{rest.length}</small>
                 </h2>
                 <div className="trip-lines">{rest.map(({ d }) => <TripLine key={d.trip.id} d={d} now={now} />)}</div>
               </section>
@@ -340,9 +268,7 @@ export function Home() {
             {pastRest.length > 0 && (
               <section aria-labelledby="h-past">
                 <h2 className="ed-head" id="h-past">
-                  <span className="eyebrow">ARCHIVE</span>
-                  <span>これまでの旅</span>
-                  <small>{pastRest.length}</small>
+                  これまでの旅<small>{pastRest.length}</small>
                 </h2>
                 <div className="trip-lines">{pastRest.map(({ d }) => <TripLine key={d.trip.id} d={d} now={now} />)}</div>
               </section>

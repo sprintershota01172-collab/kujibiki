@@ -11,7 +11,7 @@ import { useAsync, useNow, useOnline, useTripRows } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 import { NavBar, SectionTitle } from '../ui/kit';
 import { navigate } from '../ui/router';
-import { EdRange, edDate, flightLabel, FlightTicket, Hero, useTripPhoto } from '../ui/visual';
+import { flightLabel, FlightTicket, Hero, HeroCount, mdw, StayLine, tripDatesLine, useTripPhoto } from '../ui/visual';
 import { SyncBadge, useTripCtx } from './TripShell';
 
 function itemEnd(it: TimelineItem): number | null {
@@ -115,15 +115,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
     ...hotels.filter((h) => !h.bookingRef).slice(0, 2).map((h) => ({ text: `予約番号を登録: ${h.name}`, go: `/t/${trip.id}/bookings` })),
   ];
 
-  const phaseCell =
-    phase.phase === 'ongoing'
-      ? { k: '旅行中', v: `${phase.dayIndex}/${phase.days}日目` }
-      : phase.phase === 'upcoming'
-        ? { k: '出発まで', v: phase.daysUntil === 0 ? '今日' : phase.daysUntil === 1 ? '明日' : `${phase.daysUntil}日` }
-        : phase.phase === 'past'
-          ? { k: '旅行', v: '終了' }
-          : { k: '日程', v: '未定' };
-
   const title = destTitle(trip);
   const nextIdx = nextFlight ? flights.findIndex((f) => f.id === nextFlight.f.id) : -1;
   const flightsSorted = [...flights].sort((a, b) => (flightTiming(a).depUtc ?? 0) - (flightTiming(b).depUtc ?? 0));
@@ -147,35 +138,30 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
       />
 
       <Hero url={photo.url} credit={photo.credit} tone={photo.tone} className="hero-trip">
-        <div className="trip-head">
-          <div className="eyebrow on-photo">
-            {ongoing ? `DAY ${phase.dayIndex} OF ${phase.days}` : phase.phase === 'upcoming' ? (phase.daysUntil === 0 ? 'DEPARTURE TODAY' : `IN ${phase.daysUntil} DAYS`) : phase.phase === 'past' ? 'JOURNEY COMPLETE' : 'DATES TO BE SET'}
-            <span className="ja">· {phaseCell.k} {phaseCell.v}</span>
+        <div className="hero-head trip-head">
+          <div className="hero-main">
+            {trip.name !== title && <div className="eyebrow on-photo">{trip.name}</div>}
+            <h1 className="hero-title">{title}</h1>
+            <div className="hero-sub">
+              <span className="ellipsis">{tripDatesLine(trip, phase)}</span>
+              {phase.phase === 'past' && <span>· 終了</span>}
+            </div>
           </div>
-          <h1 className="hero-title">{title}</h1>
-          {trip.name !== title && <div className="hero-sub">{trip.name}</div>}
-          <div className="hero-dates">
-            <EdRange start={trip.startDate} end={trip.endDate} />
-            {phase.days > 0 && <span className="hero-nights">{phase.nights > 0 ? `${phase.nights}泊${phase.days}日` : '日帰り'}</span>}
-          </div>
+          <HeroCount phase={phase} />
         </div>
       </Hero>
 
-      <section className="band status-band" aria-label="旅行の状況">
-        <div>
-          <span>{phaseCell.k}</span>
-          <b className="display-num">{phaseCell.v}</b>
+      <section className="facts" aria-label="旅行の状況">
+        <div className="fact">
+          <span className="k">現地時間{Math.abs(diff) >= 0.5 ? `（${diff > 0 ? '+' : '−'}${Math.abs(diff)}時間）` : ''}</span>
+          <b className="v">{nowLabel(tz, now)}</b>
         </div>
-        <div>
-          <span>現地時間{Math.abs(diff) >= 0.5 ? ` ${diff > 0 ? '+' : '−'}${Math.abs(diff)}h` : ''}</span>
-          <b className="display-num">{nowLabel(tz, now)}</b>
-        </div>
-        <div>
-          <span>
-            {wxNow ? wxNow.label : '天気'}
-            {wx.data?.stale ? '・前回' : ''}
+        <div className="fact">
+          <span className="k">
+            {wxNow ? `天気 · ${wxNow.label}` : '天気'}
+            {wx.data?.stale ? '（前回）' : ''}
           </span>
-          <b className="display-num">
+          <b className="v">
             {wxNow ? (
               <>
                 <Icon name={wxNow.icon} />
@@ -186,6 +172,30 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
             )}
           </b>
         </div>
+        <button className="fact" onClick={() => navigate(`/t/${trip.id}/budget`)} aria-label={`予算: ${trip.budget > 0 ? `残り ${fmtMoney(s.remaining, trip.homeCurrency)}` : `支出合計 ${fmtMoney(spent, trip.homeCurrency)}`}`}>
+          <span className="k">{trip.budget > 0 ? '残り予算' : '支出合計'}</span>
+          <b className="v" style={{ color: trip.budget > 0 && s.remaining < 0 ? 'var(--danger)' : undefined }}>
+            {fmtMoney(trip.budget > 0 ? s.remaining : spent, trip.homeCurrency)}
+          </b>
+          {trip.budget > 0 ? (
+            <div className={`progress${s.remaining < 0 ? ' over' : ''}`}>
+              <span style={{ width: `${Math.min(100, (spent / trip.budget) * 100)}%` }} />
+            </div>
+          ) : (
+            <span className="s">予算は未設定</span>
+          )}
+        </button>
+        <button className="fact" onClick={() => navigate(`/t/${trip.id}/packing`)} aria-label={`持ち物: ${packing.length ? `${packDone}/${packing.length}` : '未作成'}`}>
+          <span className="k">持ち物</span>
+          <b className="v">{packing.length ? `${packDone}/${packing.length}` : '—'}</b>
+          {packing.length > 0 ? (
+            <div className="progress ok">
+              <span style={{ width: `${(packDone / packing.length) * 100}%` }} />
+            </div>
+          ) : (
+            <span className="s">リスト未作成</span>
+          )}
+        </button>
       </section>
 
       <div className="dash-grid">
@@ -194,16 +204,14 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
             <section className="now-card" aria-label={current ? '現在の予定' : '次の予定'}>
               <div className="grow">
                 <div className="label">
-                  <span className="eyebrow">
-                    {current ? 'NOW' : 'NEXT'} <span className="ja">· {current ? 'いま' : '次'}</span>
-                  </span>
-                  {focus.time && <span className="faint">{focus.time}{!current && toMinutes(focus.time) !== null ? ` · あと${fmtDuration(toMinutes(focus.time)! - nowMin)}` : ''}</span>}
+                  <b>{current ? 'いま' : '次'}</b>
+                  {focus.time && <span>{focus.time}{!current && toMinutes(focus.time) !== null ? ` · あと${fmtDuration(toMinutes(focus.time)! - nowMin)}` : ''}</span>}
                 </div>
                 <b className="ellipsis">{focus.title}</b>
                 {focus.sub && <div className="caption ellipsis">{focus.sub.split(',')[0]}</div>}
               </div>
               {focusUrl && (
-                <a className="btn small" href={focusUrl} target="_blank" rel="noopener noreferrer">
+                <a className="btn small secondary" href={focusUrl} target="_blank" rel="noopener noreferrer">
                   <Icon name="nav" /> 経路
                 </a>
               )}
@@ -212,12 +220,12 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
 
           {focusDate && (
             <section aria-labelledby="today-h">
-              <h2 className="section-title has-en" id="today-h">
+              <h2 className="section-title" id="today-h">
                 <span>
-                  <em className="eyebrow">{ongoing ? 'TODAY' : 'DAY 1'} · {edDate(focusDate)?.md} {edDate(focusDate)?.wd}</em>
                   {ongoing ? '今日の予定' : '初日の予定'}
+                  <small>{fmtDateShort(focusDate)}</small>
                 </span>
-                <button onClick={() => navigate(`/t/${trip.id}/schedule?date=${focusDate}`)}>旅程すべて</button>
+                <button onClick={() => navigate(`/t/${trip.id}/schedule?date=${focusDate}`)}>旅程</button>
               </h2>
               {timeline.length === 0 ? (
                 <div className="hstack" style={{ justifyContent: 'space-between', padding: '4px 0' }}>
@@ -244,9 +252,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
           {phase.phase === 'past' && (
             <button className="now-card tap" onClick={() => navigate(`/t/${trip.id}/journal`)}>
               <div className="grow">
-                <div className="label">
-                  <span className="eyebrow">JOURNAL</span>
-                </div>
                 <b>旅の記録をまとめる</b>
                 <div className="caption">写真・感想・評価・実際にかかった費用</div>
               </div>
@@ -256,37 +261,16 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
 
           {(nextFlight || hotel) && (
             <section aria-label="予約">
-              <SectionTitle en="RESERVATIONS" action="予約すべて" onAction={() => navigate(`/t/${trip.id}/bookings`)}>フライトと宿泊</SectionTitle>
+              <SectionTitle action="すべて" onAction={() => navigate(`/t/${trip.id}/bookings`)}>予約</SectionTitle>
               <div className="res-stack">
                 {nextFlight && <FlightTicket f={nextFlight.f} label={flightLabel(nextOrder, flights.length)} compact onOpen={() => navigate(`/t/${trip.id}/bookings`)} />}
-                {hotel && (
-                  <button className="brief-block stay" onClick={() => navigate(`/t/${trip.id}/bookings`)} aria-label={`${hotel.name}の予約を開く`}>
-                    <span className="eyebrow">
-                      {tonightHotel && ongoing ? 'TONIGHT' : 'STAY'} <span className="ja">· {tonightHotel && ongoing ? '今夜の宿' : '宿泊'}</span>
-                    </span>
-                    <b className="stay-name">{hotel.name}</b>
-                    <span className="stay-dates">
-                      <span>
-                        <small>IN</small>
-                        {edDate(hotel.checkInDate)?.md ?? '—'} {hotel.checkInTime}
-                      </span>
-                      <i aria-hidden="true" />
-                      <span>
-                        <small>OUT</small>
-                        {edDate(hotel.checkOutDate)?.md ?? '—'} {hotel.checkOutTime}
-                      </span>
-                    </span>
-                  </button>
-                )}
+                {hotel && <StayLine h={hotel} label={tonightHotel && ongoing ? '今夜' : undefined} onOpen={() => navigate(`/t/${trip.id}/bookings`)} />}
               </div>
             </section>
           )}
           {!nextFlight && !hotel && flights.length === 0 && hotels.length === 0 && phase.phase !== 'past' && (
             <button className="now-card tap" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
               <div className="grow">
-                <div className="label">
-                  <span className="eyebrow">RESERVATIONS</span>
-                </div>
                 <b>フライトとホテルを登録</b>
                 <div className="caption">便名・時刻・座席、チェックイン・予約番号をまとめて</div>
               </div>
@@ -296,34 +280,9 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
         </div>
 
         <div>
-          <section className="kpis" aria-label="旅行の数字">
-            <button className="stat tap" onClick={() => navigate(`/t/${trip.id}/budget`)}>
-              <div className="k">{trip.budget > 0 ? '残り予算' : '支出合計'}</div>
-              <div className="v" style={{ color: trip.budget > 0 && s.remaining < 0 ? 'var(--danger)' : undefined }}>
-                {fmtMoney(trip.budget > 0 ? s.remaining : spent, trip.homeCurrency)}
-              </div>
-              <div className="s">{trip.budget > 0 ? `予算 ${fmtMoney(trip.budget, trip.homeCurrency)}` : `確定 ${fmtMoney(s.confirmed, trip.homeCurrency)}`}</div>
-              {trip.budget > 0 && (
-                <div className={`progress${s.remaining < 0 ? ' over' : ''}`}>
-                  <span style={{ width: `${Math.min(100, (spent / trip.budget) * 100)}%` }} />
-                </div>
-              )}
-            </button>
-            <button className="stat tap" onClick={() => navigate(`/t/${trip.id}/packing`)}>
-              <div className="k">準備</div>
-              <div className="v">{packing.length ? `${Math.round((packDone / packing.length) * 100)}%` : '—'}</div>
-              <div className="s">{packing.length ? (packLeft ? `持ち物 残り${packLeft}件` : '持ち物 完了') : 'リスト未作成'}</div>
-              {packing.length > 0 && (
-                <div className="progress ok">
-                  <span style={{ width: `${(packDone / packing.length) * 100}%` }} />
-                </div>
-              )}
-            </button>
-          </section>
-
           {todo.length > 0 && (
             <>
-              <SectionTitle en="ACTION">やること</SectionTitle>
+              <SectionTitle>やること</SectionTitle>
               <div className="list">
                 {todo.slice(0, 5).map((t, i) => (
                   <button key={i} className="row" onClick={() => navigate(t.go)}>
@@ -345,7 +304,7 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
 
           {pinned.length > 0 && (
             <>
-              <SectionTitle en="DOCUMENTS" action="すべて" onAction={() => navigate(`/t/${trip.id}/docs`)}>すぐ見る書類</SectionTitle>
+              <SectionTitle action="すべて" onAction={() => navigate(`/t/${trip.id}/docs`)}>すぐ見る書類</SectionTitle>
               <div className="chips">
                 {pinned.map((d) => (
                   <button key={d.id} className="chip" onClick={() => navigate(`/t/${trip.id}/docs?open=${d.id}`)}>
@@ -358,14 +317,14 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
 
           {tripWx.length > 0 && (
             <>
-              <SectionTitle en="FORECAST">旅行中の天気</SectionTitle>
+              <SectionTitle>旅行中の天気</SectionTitle>
               <div className="wx">
                 {tripWx.map((d) => {
                   const w = weatherLabel(d.code);
-                  const e = edDate(d.date);
+                  const e = mdw(d.date);
                   return (
                     <div key={d.date} className={d.date === localToday ? 'in' : ''} aria-label={`${fmtDate(d.date)} ${w.label} 最高${Math.round(d.max)}度 最低${Math.round(d.min)}度`}>
-                      <span className="wx-d">{e ? `${e.md}` : ''}<small>{e?.wd}</small></span>
+                      <span className="wx-d">{e?.md}<small>{e?.wd}</small></span>
                       <Icon name={w.icon} />
                       <span>
                         <b>{Math.round(d.max)}°</b> <span className="faint">{Math.round(d.min)}°</span>
