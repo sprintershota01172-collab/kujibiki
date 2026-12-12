@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { isLatLng, parseCoords } from '../lib/geo';
 import { searchPlace, type PlaceResult } from '../lib/geocode';
 import { Field } from './form';
+import { Icon } from './Icon';
 import { errorText } from './toast';
 
 export interface PlaceValue {
@@ -62,14 +63,14 @@ export function PlaceField({ value, onChange, near, title, label = '住所・場
 
   const has = isLatLng(value.lat, value.lng);
   return (
-    <Field label={label} hint={msg || (has ? `📍 地図に表示されます（${value.lat!.toFixed(4)}, ${value.lng!.toFixed(4)}）` : '検索すると地図・移動時間に使われます。Googleマップのリンクを貼り付けてもOK')} htmlFor={id}>
+    <Field label={label} hint={msg || (has ? `地図に表示されます（${value.lat!.toFixed(4)}, ${value.lng!.toFixed(4)}）` : '検索すると地図・移動時間に使われます。Googleマップのリンクを貼り付けてもOK')} htmlFor={id}>
       <input id={id} className="input" value={value.address} placeholder="住所・施設名・Googleマップのリンク" maxLength={300} onChange={(e) => onText(e.target.value)} />
       <div className="hstack wrap">
         <button type="button" className="btn small secondary" onClick={search} disabled={busy}>
-          {busy ? <span className="spinner" /> : '🔎'} 場所を検索
+          {busy ? <span className="spinner" /> : <Icon name="search" />} 場所を検索
         </button>
         <button type="button" className="btn small plain" onClick={here} disabled={busy}>
-          📍 現在地
+          <Icon name="locate" /> 現在地
         </button>
         {has && (
           <button type="button" className="btn small plain" onClick={() => onChange({ ...value, lat: null, lng: null })}>

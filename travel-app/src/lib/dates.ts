@@ -125,6 +125,18 @@ export function fmtRange(start: string, end: string): string {
   return `${fmtDate(start, true)} – ${sameYear ? fmtDate(end) : fmtDate(end, true)}`;
 }
 
+/** 一覧・見出し用の短い期間表記: 12/10(木)–13(日)、年が違えば 2027/7/1(木)– */
+export function fmtRangeCompact(start: string, end: string, now = Date.now()): string {
+  if (!isValidDate(start)) return '日程未定';
+  const thisYear = String(new Date(now).getFullYear());
+  const [y1, m1, d1] = start.split('-').map(Number);
+  const head = `${start.slice(0, 4) === thisYear ? '' : `${y1}/`}${m1}/${d1}(${weekday(start)})`;
+  if (!isValidDate(end) || start === end) return head;
+  const [y2, m2, d2] = end.split('-').map(Number);
+  const tail = y2 !== y1 ? `${y2}/${m2}/${d2}` : m2 !== m1 ? `${m2}/${d2}` : `${d2}`;
+  return `${head}–${tail}(${weekday(end)})`;
+}
+
 export function toMinutes(t: string): number | null {
   if (!isValidTime(t)) return null;
   const [h, m] = t.split(':').map(Number);

@@ -1,3 +1,5 @@
+import type { IconName } from '../ui/Icon';
+import { PLAN_LABEL } from './labels';
 import { diffDays, fmtDuration, isValidDate, isValidTime, toMinutes, zonedToUtc } from './dates';
 import { distanceKm, estimateMinutes, fmtKm, isLatLng, MODE_LABEL, suggestMode } from './geo';
 import type { Flight, Hotel, MoveMode, Plan } from './types';
@@ -131,6 +133,7 @@ export interface TimelineItem {
   title: string;
   sub: string;
   emoji: string;
+  icon: IconName;
   refId: string;
   plan?: Plan;
 }
@@ -140,15 +143,15 @@ export function bookingItemsForDate(date: string, flights: Flight[], hotels: Hot
   for (const f of flights) {
     const name = [f.airline, f.flightNo].filter(Boolean).join(' ') || 'フライト';
     if (f.depDate === date)
-      out.push({ key: `fd-${f.id}`, kind: 'flight-dep', time: f.depTime, title: `${name} 出発`, sub: `${f.fromCode || f.fromName} → ${f.toCode || f.toName}${f.depTerminal ? ` · ${f.depTerminal}` : ''}`, emoji: '🛫', refId: f.id });
+      out.push({ key: `fd-${f.id}`, kind: 'flight-dep', time: f.depTime, title: `${name} 出発`, sub: `${f.fromCode || f.fromName} → ${f.toCode || f.toName}${f.depTerminal ? ` · ${f.depTerminal}` : ''}`, emoji: '🛫', icon: 'takeoff', refId: f.id });
     if (f.arrDate === date)
-      out.push({ key: `fa-${f.id}`, kind: 'flight-arr', time: f.arrTime, title: `${name} 到着`, sub: `${f.toCode || f.toName}${f.arrTerminal ? ` · ${f.arrTerminal}` : ''}`, emoji: '🛬', refId: f.id });
+      out.push({ key: `fa-${f.id}`, kind: 'flight-arr', time: f.arrTime, title: `${name} 到着`, sub: `${f.toCode || f.toName}${f.arrTerminal ? ` · ${f.arrTerminal}` : ''}`, emoji: '🛬', icon: 'landing', refId: f.id });
   }
   for (const h of hotels) {
-    if (h.checkInDate === date) out.push({ key: `ci-${h.id}`, kind: 'checkin', time: h.checkInTime, title: `チェックイン`, sub: h.name, emoji: '🏨', refId: h.id });
-    if (h.checkOutDate === date) out.push({ key: `co-${h.id}`, kind: 'checkout', time: h.checkOutTime, title: `チェックアウト`, sub: h.name, emoji: '🧳', refId: h.id });
+    if (h.checkInDate === date) out.push({ key: `ci-${h.id}`, kind: 'checkin', time: h.checkInTime, title: `チェックイン`, sub: h.name, emoji: '🏨', icon: 'building', refId: h.id });
+    if (h.checkOutDate === date) out.push({ key: `co-${h.id}`, kind: 'checkout', time: h.checkOutTime, title: `チェックアウト`, sub: h.name, emoji: '🧳', icon: 'suitcase', refId: h.id });
     if (isValidDate(h.checkInDate) && isValidDate(h.checkOutDate) && date > h.checkInDate && date < h.checkOutDate)
-      out.push({ key: `st-${h.id}`, kind: 'stay', time: '', title: '宿泊', sub: h.name, emoji: '🛏️', refId: h.id });
+      out.push({ key: `st-${h.id}`, kind: 'stay', time: '', title: '宿泊', sub: h.name, emoji: '🛏️', icon: 'bed', refId: h.id });
   }
   return out.sort((a, b) => (toMinutes(a.time) ?? -1) - (toMinutes(b.time) ?? -1));
 }
@@ -162,6 +165,7 @@ export function mergedTimeline(date: string, plans: Plan[], flights: Flight[], h
     title: p.title,
     sub: p.address,
     emoji: '',
+    icon: PLAN_LABEL[p.type].icon,
     refId: p.id,
     plan: p,
   }));

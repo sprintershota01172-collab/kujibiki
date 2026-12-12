@@ -11,10 +11,11 @@ import { orderForInsert, sortPlans } from '../lib/schedule';
 import { getWeather, weatherLabel } from '../lib/weather';
 import { Empty } from '../ui/form';
 import { useOnline } from '../ui/hooks';
-import { Icon } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { navigate } from '../ui/router';
 import { errorText, useToast } from '../ui/toast';
-import { MoreButton, useTripCtx } from './TripShell';
+import { TripHeader, useTripCtx } from './TripShell';
+import { Glyph } from '../ui/kit';
 
 interface Msg extends ChatTurn {
   id: string;
@@ -23,12 +24,12 @@ interface Msg extends ChatTurn {
 }
 
 const PRESETS = [
-  { label: '🗓️ 日程を作って', text: '旅行期間全体のおすすめ日程を、移動時間を考慮して1日ごとに作ってください。' },
-  { label: '📍 観光スポット', text: '目的地のおすすめ観光スポットを、登録済みの予定と重ならないように提案してください。' },
-  { label: '🍜 ご当地グルメ', text: 'ご当地のおすすめの食事・レストランを、予定の空き時間に合わせて提案してください。' },
-  { label: '🔧 予定を改善', text: '登録済みの予定を見て、移動時間や順番に無理がないか確認し、改善案を出してください。' },
-  { label: '☔ 雨の日プラン', text: '天気予報を踏まえて、雨の日でも楽しめる代替プランを提案してください。' },
-  { label: '💴 予算の立て方', text: 'この旅行の予算配分（交通・宿泊・食事・観光・お土産など）の目安を教えてください。' },
+  { icon: 'calendar' as IconName, label: '日程を作って', text: '旅行期間全体のおすすめ日程を、移動時間を考慮して1日ごとに作ってください。' },
+  { icon: 'landmark' as IconName, label: '観光スポット', text: '目的地のおすすめ観光スポットを、登録済みの予定と重ならないように提案してください。' },
+  { icon: 'utensils' as IconName, label: 'ご当地グルメ', text: 'ご当地のおすすめの食事・レストランを、予定の空き時間に合わせて提案してください。' },
+  { icon: 'sort' as IconName, label: '予定を改善', text: '登録済みの予定を見て、移動時間や順番に無理がないか確認し、改善案を出してください。' },
+  { icon: 'umbrella' as IconName, label: '雨の日プラン', text: '天気予報を踏まえて、雨の日でも楽しめる代替プランを提案してください。' },
+  { icon: 'wallet' as IconName, label: '予算の立て方', text: 'この旅行の予算配分（交通・宿泊・食事・観光・お土産など）の目安を教えてください。' },
 ];
 
 async function buildContext(tripId: string): Promise<TripContext> {
@@ -118,12 +119,12 @@ function ProposalCard({ msg, onAdded }: { msg: Msg; onAdded: () => void }) {
               />
             )}
             <div className="grow">
-              <div className="label">{PLAN_LABEL[p.type].emoji} {p.title}</div>
+              <div className="label hstack" style={{ gap: 8 }}><Glyph icon={PLAN_LABEL[p.type].icon} color={PLAN_LABEL[p.type].color} size="sm" /><span>{p.title}</span></div>
               <div className="sub">
                 {fmtDateShort(p.date)} {p.startTime ?? '時刻未定'}{p.endTime ? `〜${p.endTime}` : ''}
                 {p.estimatedCost !== null && ` · 約${fmtMoney(p.estimatedCost, p.currency ?? trip.localCurrency)}`}
               </div>
-              {p.address && <div className="sub">📍 {p.address}</div>}
+              {p.address && <div className="sub">{p.address}</div>}
               {p.memo && <div className="sub">{p.memo}</div>}
             </div>
           </label>
@@ -131,7 +132,7 @@ function ProposalCard({ msg, onAdded }: { msg: Msg; onAdded: () => void }) {
       </div>
       <div style={{ padding: 12 }}>
         {msg.added ? (
-          <div className="caption">✅ スケジュールに追加済み</div>
+          <div className="caption hstack" style={{ gap: 6, color: 'var(--ok)' }}><Icon name="checkcircle" size={16} />スケジュールに追加済み</div>
         ) : readOnly ? (
           <div className="caption">閲覧のみの権限のため追加できません</div>
         ) : (
@@ -195,22 +196,15 @@ export default function Assistant() {
 
   const ready = settings && aiReady(settings);
   return (
-    <div className="screen no-tab" style={{ paddingBottom: 'calc(var(--safe-b) + 90px)' }}>
-      <div className="topbar">
-        <button className="icon-btn" aria-label="概要へ" onClick={() => navigate(`/t/${trip.id}`)}>
-          <Icon name="back" />
-        </button>
-        <div className="title-sm">AIアシスタント</div>
-        {msgs.length > 0 ? (
-          <button className="text-btn" onClick={() => { if (window.confirm('会話をすべて消去しますか？')) persist([]); }}>消去</button>
-        ) : (
-          <MoreButton />
-        )}
-      </div>
+    <div className="screen no-tab with-composer">
+      <TripHeader
+        title="AIアシスタント"
+        right={msgs.length > 0 ? <button className="text-btn" onClick={() => { if (window.confirm('会話をすべて消去しますか？')) persist([]); }}>消去</button> : undefined}
+      />
 
       {settings && !ready ? (
         <div className="card">
-          <Empty emoji="✨" title="AIアシスタントは未設定です" text="設定でAIを有効にすると、日程の作成やスポット提案、予定の改善ができます。AIを使わなくても他の機能はすべて使えます。">
+          <Empty icon="sparkle" title="AIアシスタントは未設定です" text="設定でAIを有効にすると、日程の作成やスポット提案、予定の改善ができます。AIを使わなくても他の機能はすべて使えます。">
             <button className="btn" onClick={() => navigate('/settings')}>
               <Icon name="gear" /> 設定を開く
             </button>
@@ -220,16 +214,19 @@ export default function Assistant() {
         <>
           {msgs.length === 0 && (
             <div className="card">
-              <b>✨ {trip.destination || trip.name}の旅をお手伝いします</b>
+              <div className="hstack" style={{ gap: 10 }}>
+                <Glyph icon="sparkle" color="#5B57C9" />
+                <b>{trip.destination || trip.name}の旅をお手伝いします</b>
+              </div>
               <p className="caption" style={{ margin: '6px 0 0' }}>
                 目的地・日程・登録済みの予定・天気予報をもとに回答します。提案された予定は、あなたが選んで追加するまでスケジュールに入りません。予約番号や書類・パスポート情報はAIに送信されません。
               </p>
             </div>
           )}
-          <div className="chips" style={{ margin: '12px -16px' }}>
+          <div className="chips" style={{ marginTop: 12, marginBottom: 12 }}>
             {PRESETS.map((p) => (
               <button key={p.label} className="chip" disabled={busy || !online} onClick={() => void send(p.text)}>
-                {p.label}
+                <Icon name={p.icon} /> {p.label}
               </button>
             ))}
           </div>
@@ -250,11 +247,11 @@ export default function Assistant() {
             )}
             {err && (
               <div className="banner danger">
-                <span>⚠️</span>
+                <Icon name="alert" />
                 <div className="grow">{err}</div>
               </div>
             )}
-            {!online && <div className="banner warn"><span>📴</span><div className="grow">オフラインのため送信できません</div></div>}
+            {!online && <div className="banner warn"><Icon name="wifi" /><div className="grow">オフラインのため送信できません</div></div>}
             <div ref={bottom} />
           </div>
           <div className="composer">

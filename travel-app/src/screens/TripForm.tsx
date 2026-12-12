@@ -9,6 +9,7 @@ import type { Trip } from '../lib/types';
 import { clean, parseAmount, validateTrip, type Errors } from '../lib/validate';
 import { useAttachmentUrl } from '../ui/attachments';
 import { AmountInput, CurrencySelect, Field } from '../ui/form';
+import { Icon } from '../ui/Icon';
 import { Sheet } from '../ui/Sheet';
 import { errorText, useToast } from '../ui/toast';
 import { uuid } from '../lib/ids';
@@ -176,13 +177,13 @@ export function TripForm({ trip, onClose, onSaved }: { trip?: Trip; onClose: () 
           <div className="list">
             {d.travelers.map((t, i) => (
               <div className="row" key={t.id}>
-                <span className="row-icon" style={{ background: t.color, borderRadius: 16 }}>
+                <span className="avatar" style={{ background: t.color }}>
                   {t.name.slice(0, 1)}
                 </span>
                 <input
                   className="input"
                   aria-label={`旅行者${i + 1}の名前`}
-                  style={{ background: 'transparent', padding: '8px 0', minHeight: 40 }}
+                  style={{ background: 'transparent', border: 0, boxShadow: 'none', padding: '8px 0', minHeight: 40 }}
                   value={t.name}
                   maxLength={30}
                   onChange={(e) => set('travelers', d.travelers.map((x) => (x.id === t.id ? { ...x, name: e.target.value } : x)))}
@@ -204,7 +205,7 @@ export function TripForm({ trip, onClose, onSaved }: { trip?: Trip; onClose: () 
                 setNewName('');
               }}
             >
-              <input className="input" style={{ background: 'transparent', padding: '8px 0', minHeight: 40 }} placeholder="同行者の名前を追加" value={newName} maxLength={30} onChange={(e) => setNewName(e.target.value)} />
+              <input className="input" style={{ background: 'transparent', border: 0, boxShadow: 'none', padding: '8px 0', minHeight: 40 }} placeholder="同行者の名前を追加" value={newName} maxLength={30} onChange={(e) => setNewName(e.target.value)} />
               <button className="text-btn bold" type="submit" disabled={!newName.trim()}>
                 追加
               </button>
@@ -221,17 +222,17 @@ export function TripForm({ trip, onClose, onSaved }: { trip?: Trip; onClose: () 
                 aria-label={`カバー色${i + 1}`}
                 aria-pressed={d.cover.kind === 'gradient' && d.cover.value === i}
                 onClick={() => set('cover', { kind: 'gradient', value: i })}
-                style={{ width: 44, height: 44, borderRadius: 12, backgroundImage: g, outline: d.cover.kind === 'gradient' && d.cover.value === i ? '3px solid var(--accent)' : 'none', outlineOffset: 2 }}
+                style={{ width: 44, height: 44, borderRadius: 11, backgroundImage: g, outline: d.cover.kind === 'gradient' && d.cover.value === i ? '2px solid var(--accent)' : 'none', outlineOffset: 2 }}
               />
             ))}
             <button
               type="button"
               className="thumb add"
-              style={{ width: 44, height: 44, fontSize: 18, ...(photo.url ? { backgroundImage: `url(${photo.url})`, backgroundSize: 'cover', border: '3px solid var(--accent)' } : {}) }}
+              style={{ width: 44, height: 44, borderRadius: 11, ...(photo.url ? { backgroundImage: `url(${photo.url})`, backgroundSize: 'cover', border: '2px solid var(--accent)' } : {}) }}
               aria-label="写真をカバーにする"
               onClick={() => photoInput.current?.click()}
             >
-              {photo.url ? '' : '📷'}
+              {photo.url ? '' : <Icon name="camera" size={20} />}
             </button>
             <input
               ref={photoInput}

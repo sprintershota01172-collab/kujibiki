@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { cloudEnabled } from '../lib/config';
 import { Field } from './form';
+import { Icon } from './Icon';
 import { errorText, useToast } from './toast';
 
 /** Supabase のログイン状態（クラウド未設定なら常に null） */
@@ -41,7 +42,7 @@ export function LoginForm({ onDone }: { onDone?: () => void }) {
   if (!cloudEnabled)
     return (
       <div className="banner info">
-        <span>☁️</span>
+        <Icon name="cloud" />
         <div className="grow">クラウド同期はこのアプリの公開設定でまだ有効になっていません（管理者が Supabase の環境変数を設定すると使えます）。それまでは「書き出し」ファイルで旅行を共有できます。</div>
       </div>
     );

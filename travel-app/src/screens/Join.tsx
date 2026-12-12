@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { cloudEnabled } from '../lib/config';
 import { joinSharedTrip } from '../lib/sync/manager';
 import { Empty } from '../ui/form';
+import { NavBar } from '../ui/kit';
 import { navigate } from '../ui/router';
 import { LoginForm, useSession } from '../ui/session';
 import { errorText } from '../ui/toast';
@@ -31,12 +32,12 @@ export default function Join({ token }: { token: string }) {
 
   return (
     <div className="screen no-tab">
-      <div className="topbar"><div className="title-sm">旅行への招待</div></div>
+      <NavBar title="旅行への招待" backLabel="旅行" onBack={() => navigate('/')} />
       <div className="card">
         {!cloudEnabled ? (
-          <Empty emoji="☁️" title="クラウド同期が無効です" text="このアプリではクラウド共有が設定されていないため、招待を受けられません。" />
+          <Empty icon="cloud" title="クラウド同期が無効です" text="このアプリではクラウド共有が設定されていないため、招待を受けられません。" />
         ) : !valid ? (
-          <Empty emoji="🔗" title="招待リンクが正しくありません" text="リンクが途中で切れていないか確認してください。" />
+          <Empty icon="link" title="招待リンクが正しくありません" text="リンクが途中で切れていないか確認してください。" />
         ) : loading ? (
           <span className="spinner" />
         ) : !session ? (
@@ -46,7 +47,7 @@ export default function Join({ token }: { token: string }) {
             <LoginForm />
           </>
         ) : state === 'error' ? (
-          <Empty emoji="⚠️" title="参加できませんでした" text={err}>
+          <Empty icon="alert" title="参加できませんでした" text={err}>
             <button className="btn secondary" onClick={() => setState('idle')}>もう一度試す</button>
           </Empty>
         ) : (
