@@ -27,6 +27,23 @@ const Assistant = lazy(() => import('./Assistant'));
 const Journal = lazy(() => import('./Journal'));
 const Notifications = lazy(() => import('./Notifications'));
 
+/** タブ切り替え時に読み込み表示がちらつかないよう、主要画面を空き時間に先読みしておく */
+let prefetched = false;
+function prefetchTabs() {
+  if (prefetched) return;
+  prefetched = true;
+  const run = () => {
+    void import('./Schedule');
+    void import('./Bookings');
+    void import('./Budget');
+    void import('./Packing');
+    void import('../ui/PlaceField');
+  };
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+  if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 2500 });
+  else setTimeout(run, 1200);
+}
+
 interface TripCtxValue {
   trip: Trip;
   readOnly: boolean;
@@ -169,6 +186,7 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
   const [editing, setEditing] = useState(false);
   const conflicts = useLiveQuery(() => db.conflicts.where('tripId').equals(tripId).filter((c) => !c.resolved).count(), [tripId]) ?? 0;
 
+  useEffect(prefetchTabs, []);
   useEffect(() => {
     let stop = () => {};
     if (trip?._shared === 1) void watchTrip(tripId).then((s) => (stop = s));

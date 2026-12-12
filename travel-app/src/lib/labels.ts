@@ -54,16 +54,16 @@ export const DOC_LABEL: Record<DocType, { label: string; emoji: string; icon: Ic
   other: { label: 'その他', emoji: '📄', icon: 'doc' },
 };
 
-/** 表紙の色（深めの2色グラデーション。白文字が読める明度に揃える） */
+/** 表紙の色（同系色のごく浅い濃淡。派手なグラデーションにはしない） */
 export const GRADIENTS = [
-  'linear-gradient(140deg,#1D3B6E 0%,#3E6DB8 100%)',
-  'linear-gradient(140deg,#6E2A3A 0%,#B65A5E 100%)',
-  'linear-gradient(140deg,#17504A 0%,#3A8A74 100%)',
-  'linear-gradient(140deg,#7A4310 0%,#C3843A 100%)',
-  'linear-gradient(140deg,#262B45 0%,#555C8C 100%)',
-  'linear-gradient(140deg,#4E3168 0%,#8D69A8 100%)',
-  'linear-gradient(140deg,#8A3528 0%,#D27458 100%)',
-  'linear-gradient(140deg,#14304A 0%,#2D6C8C 100%)',
+  'linear-gradient(160deg,#2C4C80 0%,#36598F 100%)',
+  'linear-gradient(160deg,#7A3341 0%,#88404D 100%)',
+  'linear-gradient(160deg,#1F5A52 0%,#286A60 100%)',
+  'linear-gradient(160deg,#8A5218 0%,#9A6026 100%)',
+  'linear-gradient(160deg,#30354F 0%,#3C425F 100%)',
+  'linear-gradient(160deg,#573A70 0%,#64477E 100%)',
+  'linear-gradient(160deg,#94412F 0%,#A24E3B 100%)',
+  'linear-gradient(160deg,#1B3A55 0%,#244866 100%)',
 ];
 
 export const TRAVELER_COLORS = ['#3366D6', '#D07A1F', '#2F9461', '#D0435C', '#8452C2', '#1E8A9C', '#B8901A', '#7B8089'];

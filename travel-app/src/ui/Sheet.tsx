@@ -21,27 +21,65 @@ export function Sheet({ title, onClose, children, action, leftLabel = action ? '
   const start = useRef<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
+  // dirty は ref で参照する。effect の依存に入れると、最初の1文字で dirty が変わった瞬間に
+  // effect が再実行され、シート本体へ focus() → 入力欄のフォーカスが外れてキーボードが閉じていた。
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const close = (force = false) => {
-    if (!force && dirty && !window.confirm('入力中の内容は保存されません。閉じますか？')) {
+    if (!force && dirtyRef.current && !window.confirm('入力中の内容は保存されません。閉じますか？')) {
       setDy(0);
       return;
     }
     setClosing(true);
-    setTimeout(onClose, 220);
+    setTimeout(() => onCloseRef.current(), 220);
   };
+  const closeRef = useRef(close);
+  closeRef.current = close;
 
+  // 開いたときに一度だけ実行（フォーカス移動・背景スクロール固定・Esc）
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
     window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    ref.current?.focus();
+    // すでにシート内の入力欄にフォーカスがある場合は奪わない
+    if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus({ preventScroll: true });
     return () => {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dirty]);
+  }, []);
+
+  // iPhone のキーボード対策: 表示領域（visualViewport）に合わせてシートの下端と高さを調整し、
+  // フォーカスした入力欄をシート内で見える位置までスクロールする
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const el = ref.current;
+    if (!vv || !el) return;
+    const fit = () => {
+      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      el.style.setProperty('--kb', `${kb}px`);
+      el.style.setProperty('--vvh', `${vv.height}px`);
+      el.classList.toggle('kb-open', kb > 80);
+    };
+    const onFocus = (e: FocusEvent) => {
+      const t = e.target as HTMLElement;
+      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      setTimeout(() => t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 320);
+    };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    el.addEventListener('focusin', onFocus);
+    return () => {
+      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('scroll', fit);
+      el.removeEventListener('focusin', onFocus);
+    };
+  }, []);
 
   const onDown = (e: React.PointerEvent) => {
     start.current = e.clientY;

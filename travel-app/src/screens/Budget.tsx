@@ -139,7 +139,7 @@ function ExpenseForm({ expense, onClose }: { expense?: Expense; onClose: () => v
             {EXPENSE_CATEGORIES.map((c) => (
               <button key={c} type="button" role="radio" aria-checked={d.category === c} className={d.category === c ? 'on' : ''} onClick={() => set('category', c)}>
                 <Icon name={EXPENSE_LABEL[c].icon} />
-                {EXPENSE_LABEL[c].label.replace('・アクティビティ', '')}
+                {EXPENSE_LABEL[c].label.replace('・アクティビティ', '').replace('ショッピング', '買い物')}
               </button>
             ))}
           </div>

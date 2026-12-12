@@ -29,39 +29,3 @@ export async function searchCity(q: string): Promise<CityResult[]> {
     timezone: x.timezone ?? 'UTC',
   }));
 }
-
-export interface PlaceResult {
-  name: string;
-  address: string;
-  lat: number;
-  lng: number;
-}
-
-interface Nominatim {
-  display_name: string;
-  name?: string;
-  lat: string;
-  lon: string;
-}
-
-let lastPlaceSearch = 0;
-/** 場所・住所検索（OpenStreetMap Nominatim・APIキー不要・1秒1回まで） */
-export async function searchPlace(q: string, near?: { lat: number; lng: number } | null): Promise<PlaceResult[]> {
-  const s = q.trim();
-  if (s.length < 2) return [];
-  const wait = 1100 - (Date.now() - lastPlaceSearch);
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  lastPlaceSearch = Date.now();
-  let url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=ja&q=${encodeURIComponent(s)}`;
-  if (near) {
-    const d = 0.6;
-    url += `&viewbox=${near.lng - d},${near.lat + d},${near.lng + d},${near.lat - d}`;
-  }
-  const r = await fetchJson<Nominatim[]>(url);
-  return r.map((x) => ({
-    name: x.name || x.display_name.split(',')[0],
-    address: x.display_name,
-    lat: Number(x.lat),
-    lng: Number(x.lon),
-  }));
-}
