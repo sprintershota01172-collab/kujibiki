@@ -26,7 +26,8 @@ function serve() {
   });
 }
 
-const today = new Date();
+// ブラウザは Asia/Tokyo で動かすので、「今日」も日本時間で求める（UTCとの日付ずれで失敗しないように）
+const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Tokyo' }));
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (n) => { const d = new Date(today); d.setDate(d.getDate() + n); return iso(d); };
 

@@ -1433,3 +1433,43 @@ html[data-nav='back']::view-transition-new(root) { animation-name: vt-in-left; }
 .stay-card .place-photo.wide { aspect-ratio: 5 / 1; }
 .bookings .ticket-foot { gap: 4px 14px; padding: 7px 14px 8px; }
 .bookings .ticket-route { padding-bottom: 8px; }
+
+/* ---- 予約: 1画面に収める（細い帯・1件を2〜3行の行に） ---- */
+.bookings.screen { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 12px); }
+.bookings .import-cta { min-height: 34px; padding: 0 10px 0 12px; margin: 2px 0 0; }
+.bookings .import-cta > svg { width: 15px; height: 15px; }
+.bookings .import-cta b { font-size: var(--fs-cap); }
+.bookings .import-cta small { font-size: var(--fs-label); }
+.bookings .section-title { margin: 12px 0 4px; min-height: 24px; }
+.bookings .section-title:first-of-type { margin-top: 10px; }
+.res-list { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 0 12px; }
+.res-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 0; min-height: 52px; border-bottom: 1px solid var(--line); }
+.res-list > :last-child { border-bottom: 0; }
+.res-row:active, .res-open:active { opacity: 0.6; }
+.res-row.hotel { padding: 0; gap: 4px; }
+.res-open { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; text-align: left; padding: 8px 0; }
+.res-row .grow { min-width: 0; }
+.res-row .nm { display: block; font-size: var(--fs-body); font-weight: 700; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.res-row .nm .tm { font-weight: 500; }
+.res-row .nm .arrow { color: var(--text3); margin: 0 5px; font-weight: 400; }
+.res-row .nm sup { font-size: var(--fs-label); color: var(--accent); margin-left: 2px; }
+.res-row .nm .dur { font-size: var(--fs-label); color: var(--text3); font-weight: 500; margin-left: 8px; }
+.res-row .dt { display: block; font-size: var(--fs-cap); color: var(--text2); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.res-row .dt.meta { color: var(--text3); font-size: var(--fs-label); }
+.res-row .dt.meta b { color: var(--text); font-weight: 500; }
+.res-row .warn { color: var(--warn); }
+.res-row .chev { color: var(--text3); flex: none; display: grid; }
+.res-row .badge { flex: none; }
+.res-row .glyph { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; }
+.res-row .glyph svg { width: 17px; height: 17px; }
+.res-row .glyph.flight { background: var(--accent-soft); color: var(--accent); }
+.res-row .glyph.stay { background: var(--terra-soft); color: var(--coral); }
+.res-acts { display: flex; gap: 2px; flex: none; }
+.res-acts a { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); }
+.res-acts a svg { width: 16px; height: 16px; }
+.res-acts a:active { opacity: 0.6; }
+.res-more { display: block; width: 100%; min-height: 38px; color: var(--accent); font-weight: 700; font-size: var(--fs-sub); text-align: center; }
+.res-warn { display: flex; align-items: center; gap: 6px; margin: 6px 2px 0; font-size: var(--fs-cap); color: var(--warn); }
+.bookings .res-empty { padding: 10px 12px; }
+.res-row .glyph { box-shadow: none; }
+@media (max-width: 360px) { .res-row .nm .dur { display: none; } }
