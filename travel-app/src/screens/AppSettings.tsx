@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { aiReady, getAiSettings, proxyAvailable, setAiSettings, type AiMode, type AiSettings } from '../lib/ai';
-import { APP_VERSION, cloudEnabled } from '../lib/config';
+import { APP_VERSION, BUILD_ID, cloudEnabled } from '../lib/config';
+import { forceUpdate, latestBuild } from '../lib/update';
 import { db, getKV, setKV } from '../lib/db';
 import { fmtBytes } from '../lib/files';
 import type { MapApp } from '../lib/geo';
@@ -295,7 +296,8 @@ export default function AppSettings() {
 
       <div className="section-title">このアプリについて</div>
       <div className="list">
-        <div className="row"><div className="grow label">タビ</div><span className="sub">v{APP_VERSION}</span></div>
+        <div className="row"><div className="grow label">タビ</div><span className="sub">v{APP_VERSION}（{BUILD_ID}）</span></div>
+        <UpdateRow />
         <div className="row">
           <div className="grow sub">
             地図 © OpenStreetMap contributors／天気・地名検索 Open-Meteo／為替 ExchangeRate-API（open.er-api.com）／場所検索 Nominatim。
@@ -304,5 +306,35 @@ export default function AppSettings() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** 最新版の確認と更新（旅行データは消えない） */
+function UpdateRow() {
+  const [state, setState] = useState<'idle' | 'checking' | 'latest' | 'offline' | 'updating'>('idle');
+  const [latest, setLatest] = useState<string | null>(null);
+  const check = async () => {
+    setState('checking');
+    const l = await latestBuild();
+    setLatest(l);
+    if (l === null) return setState('offline');
+    if (l === BUILD_ID) return setState('latest');
+    setState('updating');
+    await forceUpdate(l);
+  };
+  return (
+    <button className="row" onClick={() => void check()} disabled={state === 'checking' || state === 'updating'}>
+      <div className="grow">
+        <div className="label">最新版に更新</div>
+        <div className="sub">
+          {state === 'idle' && '新しい版があれば入れ替えます（旅行データはそのまま）'}
+          {state === 'checking' && '確認しています…'}
+          {state === 'latest' && `最新版です（${latest}）`}
+          {state === 'offline' && '確認できませんでした。通信状態を確かめてください'}
+          {state === 'updating' && `新しい版（${latest}）に更新しています…`}
+        </div>
+      </div>
+      {state === 'checking' || state === 'updating' ? <span className="spinner" /> : <span className="chev"><Icon name="chev" /></span>}
+    </button>
   );
 }
