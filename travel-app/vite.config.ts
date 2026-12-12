@@ -52,10 +52,23 @@ function csp(env: Record<string, string>): Plugin {
   };
 }
 
+/** ビルドごとの版番号（日本時間）。version.json として書き出し、起動時に最新版かどうかを確かめる */
+const BUILD_ID = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ');
+function versionFile(): Plugin {
+  return {
+    name: 'tabi-version',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD_ID }) });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   return {
     base: './',
+    define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
     build: {
       outDir: '../travel',
       emptyOutDir: true,
@@ -67,6 +80,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       csp(env),
+      versionFile(),
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: false,

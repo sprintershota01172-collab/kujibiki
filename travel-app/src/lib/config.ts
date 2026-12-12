@@ -11,4 +11,7 @@ export const config = {
 
 export const cloudEnabled = Boolean(config.supabaseUrl && config.supabaseAnonKey);
 
+declare const __BUILD_ID__: string;
 export const APP_VERSION = '1.0.0';
+/** ビルド日時（日本時間）。設定画面に表示し、最新版の確認に使う */
+export const BUILD_ID: string = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev';
