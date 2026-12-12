@@ -11,7 +11,7 @@ import type { Flight, Hotel } from '../lib/types';
 import { clean, parseAmount, validateMoney, validateTimes, validateUrl, type Errors } from '../lib/validate';
 import { AttachmentField } from '../ui/attachments';
 import { AmountInput, CurrencySelect, Field } from '../ui/form';
-import { useTripRows } from '../ui/hooks';
+import { useFitStep, useTripRows } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 import { NameSuggestions, PlaceField } from '../ui/PlaceField';
 import { navigate } from '../ui/router';
@@ -22,7 +22,7 @@ import { SyncBadge, useTripCtx } from './TripShell';
 import { SourceLine, unverifiedLabels } from '../ui/SourceLine';
 import { Segmented } from '../ui/form';
 import { Glyph, NavBar, SectionTitle } from '../ui/kit';
-import { flightLabel, FlightTicket, mdw, PlacePhoto } from '../ui/visual';
+import { flightLabel, mdw } from '../ui/visual';
 import { fmtDateTime } from '../lib/dates';
 
 function TzSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
@@ -177,6 +177,7 @@ function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void 
         <Field label="到着地のタイムゾーン" htmlFor="ff-atz">
           <TzSelect id="ff-atz" value={d.arrTz} onChange={(v) => set('arrTz', v)} />
         </Field>
+        <p className="caption" style={{ margin: '-4px 0 0' }}>時刻は出発地・到着地それぞれの現地時刻で入力します（この端末: {deviceTimeZone()}・{offsetLabel(deviceTimeZone())}）。</p>
         {timing.minutes !== null && (
           <div className={`banner ${timingErr ? 'warn' : 'info'}`}>
             <Icon name={timingErr ? 'alert' : 'clock'} />
@@ -380,6 +381,72 @@ function HotelForm({ hotel, onClose }: { hotel?: Hotel; onClose: () => void }) {
   );
 }
 
+/** フライトの1行: 区間と時刻・日付と便名・予約番号と座席 */
+function FlightRow({ f, label, onOpen }: { f: Flight; label?: string; onOpen: () => void }) {
+  const t = flightTiming(f);
+  const name = [f.airline, f.flightNo].filter(Boolean).join(' ') || 'フライト';
+  const d = mdw(f.depDate);
+  const from = f.fromCode || f.fromName || '—';
+  const to = f.toCode || f.toName || '—';
+  const extra = [f.seat ? `座席 ${f.seat}` : '', f.baggage ? `荷物 ${f.baggage}` : '', f.price !== null ? fmtMoney(f.price, f.currency) : ''].filter(Boolean).join(' · ');
+  return (
+    <button className="res-row" onClick={onOpen} aria-label={`${label ? `${label} ` : ''}${name} ${from}から${to}を開く`}>
+      <span className="glyph flight" aria-hidden="true"><Icon name="plane" /></span>
+      <span className="grow">
+        <b className="nm">
+          {from} <span className="tm">{f.depTime || '--:--'}</span>
+          <span className="arrow" aria-hidden="true">→</span>
+          {to} <span className="tm">{f.arrTime || '--:--'}</span>
+          {t.dayShift !== 0 && <sup>{t.dayShift > 0 ? `+${t.dayShift}` : t.dayShift}</sup>}
+          {t.minutes !== null && t.minutes > 0 && <small className="dur">{fmtDuration(t.minutes)}</small>}
+        </b>
+        <span className="dt">{[label, d ? `${d.md}(${d.wd})` : '', name].filter(Boolean).join(' · ')}</span>
+        <span className="dt meta">
+          {f.bookingRef ? <>予約 <b>{f.bookingRef}</b></> : <span className="warn">予約番号 未登録</span>}
+          {extra && ` · ${extra}`}
+        </span>
+      </span>
+      <span className="chev" aria-hidden="true"><Icon name="chev" size={15} /></span>
+    </button>
+  );
+}
+
+/** ホテルの1行: 名前・チェックイン/アウト・予約番号と料金。地図と電話はすぐ押せるように右側に */
+function HotelRow({ h, onOpen }: { h: Hotel; onOpen: () => void }) {
+  const n = diffDays(h.checkInDate, h.checkOutDate);
+  const ci = mdw(h.checkInDate);
+  const co = mdw(h.checkOutDate);
+  const map = placeUrl({ ...h, title: h.name });
+  const tel = telUrl(h.phone);
+  const site = safeUrl(h.url);
+  const pay = h.payment === 'paid' ? '支払い済み' : h.payment === 'onsite' ? '現地払い' : h.payment === 'unpaid' ? '未払い' : '';
+  return (
+    <div className="res-row hotel">
+      <button className="res-open" onClick={onOpen} aria-label={`${h.name}を開く`}>
+        <span className="glyph stay" aria-hidden="true"><Icon name="bed" /></span>
+        <span className="grow">
+          <b className="nm">{h.name}</b>
+          <span className="dt">
+            {ci ? `${ci.md}(${ci.wd})` : '—'} {h.checkInTime} → {co ? `${ci && ci.m === co.m ? co.d : co.md}(${co.wd})` : '—'} {h.checkOutTime}
+            {n > 0 ? ` · ${n}泊` : ''}
+          </span>
+          <span className="dt meta">
+            {h.bookingRef ? <>予約 <b>{h.bookingRef}</b></> : <span className="warn">予約番号 未登録</span>}
+            {h.price !== null && ` · ${fmtMoney(h.price, h.currency)}`}
+            {pay && <span className={h.payment === 'paid' ? '' : 'warn'}> · {pay}</span>}
+            {h.attachmentIds.length > 0 && ` · 書類${h.attachmentIds.length}`}
+            {unverifiedLabels(h.src).length > 0 && <span className="warn"> · 要確認</span>}
+          </span>
+        </span>
+      </button>
+      <span className="res-acts">
+        {map && <a href={map} target="_blank" rel="noopener noreferrer" aria-label={`${h.name}の地図`}><Icon name="pin" /></a>}
+        {tel ? <a href={tel} aria-label={`${h.name}に電話`}><Icon name="phone" /></a> : site ? <a href={site} target="_blank" rel="noopener noreferrer" aria-label={`${h.name}のサイト`}><Icon name="globe" /></a> : null}
+      </span>
+    </div>
+  );
+}
+
 export default function Bookings() {
   const { trip, readOnly } = useTripCtx();
   const flights = (useTripRows('flights', trip.id) ?? []).sort((a, b) => (flightTiming(a).depUtc ?? 0) - (flightTiming(b).depUtc ?? 0));
@@ -398,6 +465,19 @@ export default function Bookings() {
 
   const sortedFlights = [...flights].sort((x, y) => (flightTiming(x).depUtc ?? 0) - (flightTiming(y).depUtc ?? 0));
   const sortedHotels = [...hotels].sort((x, y) => x.checkInDate.localeCompare(y.checkInDate));
+  // 画面に収まるまで各欄の表示件数を減らす（縦スクロールなし）。「ほか N 件」で全件を表示
+  const [open, setOpen] = useState({ flights: false, hotels: false, res: false });
+  const LEVELS = [
+    { cap: 6, res: 4 },
+    { cap: 4, res: 3 },
+    { cap: 3, res: 2 },
+    { cap: 2, res: 2 },
+    { cap: 2, res: 1 },
+    { cap: 1, res: 1 },
+  ];
+  const lv = LEVELS[useFitStep(LEVELS.length - 1, [flights.length, hotels.length, reservations.length, uncovered.length, readOnly])];
+  const cap = lv.cap;
+  const resCap = lv.res;
 
   return (
     <div className="screen bookings">
@@ -420,10 +500,13 @@ export default function Bookings() {
           {!readOnly && <span className="link-btn">追加</span>}
         </button>
       ) : (
-        <div className="res-stack">
-          {sortedFlights.map((f, i) => (
-            <FlightTicket key={f.id} f={f} label={flightLabel(i, sortedFlights.length)} onOpen={() => setFlight(f)} />
+        <div className="res-list">
+          {sortedFlights.slice(0, open.flights ? undefined : cap).map((f, i) => (
+            <FlightRow key={f.id} f={f} label={flightLabel(i, sortedFlights.length)} onOpen={() => setFlight(f)} />
           ))}
+          {!open.flights && sortedFlights.length > cap && (
+            <button className="res-more" onClick={() => setOpen({ ...open, flights: true })}>ほか {sortedFlights.length - cap} 便を表示</button>
+          )}
         </div>
       )}
 
@@ -437,89 +520,42 @@ export default function Bookings() {
           {!readOnly && <span className="link-btn">追加</span>}
         </button>
       ) : (
-        <div className="res-stack">
-          {sortedHotels.map((h) => {
-            const n = diffDays(h.checkInDate, h.checkOutDate);
-            const map = placeUrl({ ...h, title: h.name });
-            const tel = telUrl(h.phone);
-            const site = safeUrl(h.url);
-            const ci = mdw(h.checkInDate);
-            const co = mdw(h.checkOutDate);
-            return (
-              <article key={h.id} className="stay-card">
-                {isLatLng(h.lat, h.lng) && <PlacePhoto name={h.name} lat={h.lat} lng={h.lng} className="wide" />}
-                <button className="hotel-main" onClick={() => setHotel(h)} aria-label={`${h.name}を開く`}>
-                  <span className="hotel-top">
-                    <b className="hotel-name">{h.name}</b>
-                    {h.bookingRef ? <span className="badge ok">予約済</span> : <span className="badge warn">番号未登録</span>}
-                  </span>
-                  {h.address && <span className="caption ellipsis">{h.address.split(',')[0]}</span>}
-                  <span className="stay-io">
-                    <span>
-                      <small>チェックイン</small>
-                      <b>{ci ? `${ci.md}(${ci.wd})` : '—'}</b>
-                      <em>{h.checkInTime || '—'}</em>
-                    </span>
-                    <i aria-hidden="true">
-                      <span>{n > 0 ? `${n}泊` : ''}</span>
-                    </i>
-                    <span className="r">
-                      <small>チェックアウト</small>
-                      <b>{co ? `${co.md}(${co.wd})` : '—'}</b>
-                      <em>{h.checkOutTime || '—'}</em>
-                    </span>
-                  </span>
-                  {(h.roomType || h.bookingRef || h.price !== null || h.attachmentIds.length > 0) && (
-                    <span className="hotel-meta">
-                      {h.roomType && <span className="badge">{h.roomType}</span>}
-                      {h.bookingRef && <span className="badge">予約番号 {h.bookingRef}</span>}
-                      {h.price !== null && <span className="badge">{fmtMoney(h.price, h.currency)}</span>}
-                      {h.attachmentIds.length > 0 && <span className="badge accent"><Icon name="doc" />{h.attachmentIds.length}</span>}
-                      {h.payment === 'paid' && <span className="badge ok">支払い済み</span>}
-                      {(h.payment === 'unpaid' || h.payment === 'onsite') && <span className="badge warn">{h.payment === 'onsite' ? '現地払い' : '未払い'}</span>}
-                      {unverifiedLabels(h.src).length > 0 && <span className="badge warn">要確認</span>}
-                    </span>
-                  )}
-                </button>
-                {(map || tel || site) && (
-                  <div className="action-bar">
-                    {map && <a href={map} target="_blank" rel="noopener noreferrer"><Icon name="pin" />地図</a>}
-                    {tel && <a href={tel}><Icon name="phone" />電話</a>}
-                    {site && <a href={site} target="_blank" rel="noopener noreferrer"><Icon name="globe" />サイト</a>}
-                  </div>
-                )}
-              </article>
-            );
-          })}
+        <div className="res-list">
+          {sortedHotels.slice(0, open.hotels ? undefined : cap).map((h) => (
+            <HotelRow key={h.id} h={h} onOpen={() => setHotel(h)} />
+          ))}
+          {!open.hotels && sortedHotels.length > cap && (
+            <button className="res-more" onClick={() => setOpen({ ...open, hotels: true })}>ほか {sortedHotels.length - cap} 軒を表示</button>
+          )}
         </div>
       )}
       {uncovered.length > 0 && (
-        <div className="banner warn" style={{ marginTop: 12 }}>
-          <Icon name="bed" />
-          <div className="grow">宿泊先が未登録の夜: {uncovered.map((n) => fmtDateShort(n)).join('、')}</div>
-        </div>
+        <p className="res-warn">
+          <Icon name="bed" size={14} /> 宿泊先が未登録の夜: {uncovered.map((n) => fmtDateShort(n)).join('、')}
+        </p>
       )}
       <SectionTitle action="一覧" onAction={() => navigate(`/t/${trip.id}/spots`)}>
-        レストラン・観光の予約{reservations.length > 0 && <small>{reservations.filter((p) => p.booked).length}/{reservations.length}件 予約済み</small>}
+        店・観光の予約{reservations.length > 0 && <small>{reservations.filter((p) => p.booked).length}/{reservations.length} 予約済み</small>}
       </SectionTitle>
       {reservations.length === 0 ? (
-        <p className="caption">予約が必要な予定はありません。予定の「予約が必要」をオンにすると、ここで予約状況を管理できます。</p>
+        <p className="caption" style={{ margin: '0 0 4px' }}>予約が必要な予定はありません（予定の「予約が必要」をオンにするとここに出ます）</p>
       ) : (
-        <div className="list">
-          {reservations.map((p) => (
-            <button key={p.id} className="row tight" onClick={() => navigate(`/t/${trip.id}/schedule?open=${p.id}`)}>
+        <div className="res-list">
+          {reservations.slice(0, open.res ? undefined : resCap).map((p) => (
+            <button key={p.id} className="res-row" onClick={() => navigate(`/t/${trip.id}/schedule?open=${p.id}`)}>
               <Glyph icon={PLAN_LABEL[p.type].icon} color={PLAN_LABEL[p.type].color} size="sm" />
-              <div className="grow" style={{ minWidth: 0 }}>
-                <div className="label ellipsis">{p.title}</div>
-                <div className="sub">{p.date ? fmtDateShort(p.date) : '日付未定'}{p.startTime ? ` ${p.startTime}` : ''}{p.partySize ? ` · ${p.partySize}名` : ''}{p.bookingRef ? ` · 予約番号 ${p.bookingRef}` : ''}</div>
-              </div>
+              <span className="grow">
+                <b className="nm">{p.title}</b>
+                <span className="dt">{p.date ? fmtDateShort(p.date) : '日付未定'}{p.startTime ? ` ${p.startTime}` : ''}{p.partySize ? ` · ${p.partySize}名` : ''}{p.bookingRef ? ` · ${p.bookingRef}` : ''}</span>
+              </span>
               {p.booked ? <span className="badge ok">予約済み</span> : <span className="badge warn">未予約</span>}
             </button>
           ))}
+          {!open.res && reservations.length > resCap && (
+            <button className="res-more" onClick={() => setOpen({ ...open, res: true })}>ほか {reservations.length - resCap} 件を表示</button>
+          )}
         </div>
       )}
-
-      <p className="list-footer" style={{ marginTop: 12 }}>この端末のタイムゾーン: {deviceTimeZone()}（{offsetLabel(deviceTimeZone())}）。フライト時刻はすべて現地時刻で入力します。</p>
 
       {!readOnly && (
         <button className="fab" aria-label="予約を追加" onClick={() => setAdding(true)}>
