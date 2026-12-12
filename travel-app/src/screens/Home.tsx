@@ -212,7 +212,7 @@ export function Home() {
     <div className="screen no-tab home">
       <Brand onSettings={goSettings} />
       {data === undefined && pending !== 0 ? (
-        <div className="hero hero-home no-photo">
+        <div className="hero hero-home hero-loading no-photo">
           <div className="hero-media" />
         </div>
       ) : list.length === 0 ? (

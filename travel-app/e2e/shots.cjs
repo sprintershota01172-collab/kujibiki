@@ -38,7 +38,8 @@ const srv = http.createServer((req, res) => {
     const u = new URL(r.request().url());
     const titles = u.searchParams.get('titles') || '';
     if (u.searchParams.get('prop') === 'imageinfo') return r.fulfill({ json: { query: { pages: [{ title: titles, imageinfo: [{ extmetadata: { Artist: { value: '<a href="#">Sample Photographer</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] }] } } });
-    const hit = PHOTOS[titles];
+    // NO_PHOTO=1 のときは写真が見つからない場合（無地のヘッダー）を撮る
+    const hit = process.env.NO_PHOTO ? null : PHOTOS[titles];
     if (!hit) return r.fulfill({ json: { query: { pages: [{ title: titles, missing: true }] } } });
     r.fulfill({ json: { query: { pages: [{ title: titles, coordinates: [{ lat: hit[0], lon: hit[1] }], pageimage: hit[2], thumbnail: { source: `https://upload.wikimedia.org/test/${hit[2]}`, width: 1600, height: 1060 }, original: { source: `https://upload.wikimedia.org/test/${hit[2]}`, width: 4000, height: 2650 } }] } } });
   });
