@@ -1421,3 +1421,15 @@ html[data-nav='back']::view-transition-new(root) { animation-name: vt-in-left; }
   .tc-title { font-size: 16px; }
   .tc-count b { font-size: 20px; }
 }
+
+/* ---- 予約: 帯を低く（資料の読み込みは1行・ホテル写真は細い帯） ---- */
+.bookings .import-cta { min-height: 40px; padding: 0 10px 0 14px; margin: 4px 0 0; gap: 8px; border-radius: 999px; }
+.bookings .import-cta > svg { width: 17px; height: 17px; }
+.bookings .import-cta .grow { display: flex; align-items: baseline; gap: 8px; }
+.bookings .import-cta b { display: inline; font-size: var(--fs-sub); font-weight: 700; flex: none; }
+.bookings .import-cta small { display: inline; min-width: 0; }
+.bookings .import-cta .chev svg { width: 15px; height: 15px; }
+.bookings .section-title:first-of-type { margin-top: 14px; }
+.stay-card .place-photo.wide { aspect-ratio: 5 / 1; }
+.bookings .ticket-foot { gap: 4px 14px; padding: 7px 14px 8px; }
+.bookings .ticket-route { padding-bottom: 8px; }
