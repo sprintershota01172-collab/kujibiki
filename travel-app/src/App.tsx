@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
+import { lazyScreen, preloadScreens } from './ui/lazy';
 import { cloudEnabled } from './lib/config';
 import { getKV } from './lib/db';
 import { setActorName } from './lib/repo';
@@ -11,9 +12,9 @@ import { navigate } from './ui/router';
 import { Home } from './screens/Home';
 import { TripShell } from './screens/TripShell';
 
-const AppSettings = lazy(() => import('./screens/AppSettings'));
-const Join = lazy(() => import('./screens/Join'));
-const ImportScreen = lazy(() => import('./screens/Import'));
+const AppSettings = lazyScreen(() => import('./screens/AppSettings'));
+const Join = lazyScreen(() => import('./screens/Join'));
+const ImportScreen = lazyScreen(() => import('./screens/Import'));
 
 function Loading() {
   return (
@@ -43,6 +44,7 @@ export function App() {
   useEffect(() => {
     void getKV<string>('userName', '').then((n) => n && setActorName(n));
     installSyncTriggers();
+    preloadScreens();
     const stopReminders = startReminderLoop();
     let unsub = () => {};
     if (cloudEnabled) {

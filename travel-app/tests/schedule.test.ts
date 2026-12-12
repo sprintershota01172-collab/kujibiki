@@ -11,6 +11,27 @@ describe('schedule analysis', () => {
     expect(warnings[0]).toMatchObject({ planId: b.id, level: 'error' });
     expect(warnings[0].message).toContain('1時間');
   });
+  it('reports the real overlap length, not until the end of the earlier plan', () => {
+    const a = plan({ title: 'A', startTime: '10:00', endTime: '20:00', order: 1 });
+    const b = plan({ title: 'B', startTime: '16:00', endTime: '18:00', order: 2 });
+    const w = analyzeDay([a, b], 'walk').warnings;
+    expect(w).toHaveLength(1);
+    expect(w[0].message).toContain('2時間');
+  });
+  it('does not treat a hotel stay as conflicting with other plans', () => {
+    const stay = plan({ title: 'ハレクラニ満喫！', type: 'hotel', startTime: '15:00', endTime: '07:00', order: 1 });
+    const shop = plan({ title: 'スーパーに買い物', type: 'sightseeing', startTime: '16:00', endTime: '18:00', order: 2 });
+    expect(analyzeDay([stay, shop], 'walk').warnings.filter((x) => x.message.includes('重複'))).toEqual([]);
+  });
+  it('still compares with the plan before a hotel stay', () => {
+    const a = plan({ title: 'A', startTime: '14:00', endTime: '17:00', order: 1 });
+    const stay = plan({ title: 'stay', type: 'hotel', startTime: '15:00', endTime: '07:00', order: 2 });
+    const b = plan({ title: 'B', startTime: '16:00', endTime: '18:00', order: 3 });
+    const w = analyzeDay([a, stay, b], 'walk').warnings.filter((x) => x.message.includes('重複'));
+    expect(w).toHaveLength(1);
+    expect(w[0]).toMatchObject({ planId: b.id });
+    expect(w[0].message).toContain('1時間');
+  });
   it('warns when travel time between places is too short', () => {
     // 台北101 → 故宮博物院（約9km）に10分しかない
     const a = plan({ title: '台北101', startTime: '10:00', endTime: '11:00', lat: 25.0339, lng: 121.5645, order: 1 });

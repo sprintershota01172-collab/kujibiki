@@ -1,4 +1,5 @@
-import { createContext, lazy, Suspense, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from 'react';
+import { lazyScreen } from '../ui/lazy';
 import { cloudEnabled } from '../lib/config';
 import { db } from '../lib/db';
 import { deleteTrip, restoreRecord } from '../lib/repo';
@@ -16,18 +17,18 @@ import { useSyncExternalStore } from 'react';
 import { Dashboard } from './Dashboard';
 import { TripForm } from './TripForm';
 
-const Schedule = lazy(() => import('./Schedule'));
-const MapScreen = lazy(() => import('./MapScreen'));
-const Bookings = lazy(() => import('./Bookings'));
-const Budget = lazy(() => import('./Budget'));
-const Packing = lazy(() => import('./Packing'));
-const Documents = lazy(() => import('./Documents'));
-const Share = lazy(() => import('./Share'));
-const Assistant = lazy(() => import('./Assistant'));
-const Journal = lazy(() => import('./Journal'));
-const Notifications = lazy(() => import('./Notifications'));
-const ImportScreen = lazy(() => import('./Import'));
-const Spots = lazy(() => import('./Spots'));
+const Schedule = lazyScreen(() => import('./Schedule'));
+const MapScreen = lazyScreen(() => import('./MapScreen'));
+const Bookings = lazyScreen(() => import('./Bookings'));
+const Budget = lazyScreen(() => import('./Budget'));
+const Packing = lazyScreen(() => import('./Packing'));
+const Documents = lazyScreen(() => import('./Documents'));
+const Share = lazyScreen(() => import('./Share'));
+const Assistant = lazyScreen(() => import('./Assistant'));
+const Journal = lazyScreen(() => import('./Journal'));
+const Notifications = lazyScreen(() => import('./Notifications'));
+const ImportScreen = lazyScreen(() => import('./Import'));
+const Spots = lazyScreen(() => import('./Spots'));
 
 /** タブ切り替え時に読み込み表示がちらつかないよう、主要画面を空き時間に先読みしておく */
 let prefetched = false;
