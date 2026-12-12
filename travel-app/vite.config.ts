@@ -33,7 +33,7 @@ function csp(env: Record<string, string>): Plugin {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org" + (supa ? ' ' + supa : ''),
+    "img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://upload.wikimedia.org" + (supa ? ' ' + supa : ''),
     `connect-src ${connect.join(' ')}`,
     "font-src 'self'",
     "frame-src blob:",
@@ -100,6 +100,16 @@ export default defineConfig(({ mode }) => {
               options: {
                 cacheName: 'map-tiles',
                 expiration: { maxEntries: 800, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              // 目的地・スポットの写真（Wikimedia Commons）。一度見た写真はオフラインでも表示
+              urlPattern: /^https:\/\/upload\.wikimedia\.org\/.*/,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'place-photos',
+                expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 60 },
                 cacheableResponse: { statuses: [0, 200] },
               },
             },
