@@ -6,7 +6,8 @@ import { listByTrip, listTrips } from '../lib/repo';
 import { flightTiming, hotelForNight, mergedTimeline } from '../lib/schedule';
 import { destTitle, tripPhase, type TripPhase } from '../lib/tripStatus';
 import type { Flight, Hotel, Plan, Trip } from '../lib/types';
-import { useNow } from '../ui/hooks';
+import { useFitStep, useNow } from '../ui/hooks';
+import { Sheet } from '../ui/Sheet';
 import { Icon } from '../ui/Icon';
 import { navigate } from '../ui/router';
 import { BrandMark, flightLabel, FlightLine, Hero, HeroCount, mdw, StayLine, tripDatesLine, useTripPhoto } from '../ui/visual';
@@ -43,7 +44,7 @@ function nightsLabel(p: TripPhase): string {
 }
 
 /** 次の旅（または旅行中）の大判写真と、旅のあらまし */
-function Feature({ d, now }: { d: TripData; now: number }) {
+function Feature({ d, now, todayMax, actMax }: { d: TripData; now: number; todayMax: number; actMax: number }) {
   const { trip, flights, hotels, plans } = d;
   const p = tripPhase(trip, now);
   const photo = useTripPhoto(trip);
@@ -70,7 +71,10 @@ function Feature({ d, now }: { d: TripData; now: number }) {
         <div className="hero-head">
           <div className="hero-main">
             <div className="eyebrow on-photo">{label}</div>
-            <h2 className="hero-title">{title}</h2>
+            <h2 className="hero-title">
+              {title}
+              <Icon name="chev" className="chev-in" />
+            </h2>
             <div className="hero-sub">
               <span className="ellipsis">{tripDatesLine(trip, p)}</span>
               {trip._shared === 1 && <Icon name="users" size={13} />}
@@ -95,15 +99,15 @@ function Feature({ d, now }: { d: TripData; now: number }) {
               </p>
             ) : (
               <ol className="mini-itin">
-                {upcomingItems.slice(0, 3).map((it) => (
+                {upcomingItems.slice(0, todayMax).map((it) => (
                   <li key={it.key} className={it.kind !== 'plan' ? 'booking' : undefined}>
                     <span className="t">{it.time || '—'}</span>
                     <span className="ellipsis">{it.kind === 'checkin' || it.kind === 'checkout' ? `${it.title} · ${it.sub}` : it.title}</span>
                   </li>
                 ))}
-                {upcomingItems.length > 3 && (
+                {upcomingItems.length > todayMax && (
                   <li className="more">
-                    <button onClick={() => navigate(`/t/${trip.id}/schedule?date=${focusDate}`)}>ほか {upcomingItems.length - 3} 件</button>
+                    <button onClick={() => navigate(`/t/${trip.id}/schedule?date=${focusDate}`)}>{todayMax === 0 ? `予定 ${upcomingItems.length} 件` : `ほか ${upcomingItems.length - todayMax} 件`}</button>
                   </li>
                 )}
               </ol>
@@ -112,25 +116,38 @@ function Feature({ d, now }: { d: TripData; now: number }) {
         )}
         {d.toBook.length > 0 && p.phase !== 'past' && (
           <section className="brief-block" aria-label="要対応">
+            {actMax === 0 ? (
+              <button className="brief-head tap" onClick={() => navigate(d.toBook.length === 1 ? d.toBook[0].go : `/t/${trip.id}?tab=todo`)} aria-label={`要対応 ${d.toBook.length}件を確認`}>
+                <h3 className="warn">要対応 {d.toBook.length}件</h3>
+                <span className="link">確認する <Icon name="chev" size={14} /></span>
+              </button>
+            ) : (
+            <>
             <div className="brief-head">
               <h3 className="warn">要対応 {d.toBook.length}件</h3>
             </div>
             <div className="action-list">
-              {d.toBook.slice(0, 2).map((t, i) => (
+              {d.toBook.slice(0, actMax).map((t, i) => (
                 <button key={i} onClick={() => navigate(t.go)}>
                   <span className="dot-status warn" />
                   <span className="grow ellipsis">{t.text}</span>
                   <Icon name="chev" size={14} />
                 </button>
               ))}
-              {d.toBook.length > 2 && (
+              {d.toBook.length > actMax && (
                 <button className="more" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
-                  ほか {d.toBook.length - 2} 件
+                  ほか {d.toBook.length - actMax} 件
                 </button>
               )}
             </div>
+            </>
+            )}
           </section>
         )}
+        <button className="open-trip" onClick={open}>
+          <span>旅行の詳細を開く</span>
+          <Icon name="chev" size={16} />
+        </button>
       </div>
     </>
   );
@@ -203,7 +220,7 @@ function Brand({ onSettings }: { onSettings: () => void }) {
 export function Home() {
   const data = useLiveQuery(loadTrips, []);
   const [creating, setCreating] = useState(false);
-  const [showPast, setShowPast] = useState(false);
+  const [allTrips, setAllTrips] = useState(false);
   const pending = useLiveQuery(() => db.trips.count(), []);
   const now = useNow(60000);
 
@@ -215,7 +232,20 @@ export function Home() {
   // 主役は「旅行中」→「次の旅行」→（なければ）直近の旅。ほかは一覧で静かに
   const featured = ongoing[0] ?? upcoming.find((x) => x.p.phase === 'upcoming') ?? upcoming[0] ?? past[0];
   const rest = [...ongoing, ...upcoming].filter((x) => x !== featured);
-  const pastRest = past.filter((x) => x !== featured);
+  // 画面に収まるまで、表示する件数を段階的に減らす（縦スクロールなし）
+  const LEVELS = [
+    { today: 3, act: 2, trips: 3 },
+    { today: 3, act: 2, trips: 2 },
+    { today: 3, act: 1, trips: 2 },
+    { today: 2, act: 1, trips: 1 },
+    { today: 2, act: 1, trips: 0 },
+    { today: 1, act: 1, trips: 0 },
+    { today: 1, act: 0, trips: 0 },
+    { today: 0, act: 0, trips: 0 },
+  ];
+  const step = useFitStep(LEVELS.length - 1, [list.length, featured?.d.trip.id ?? '', featured?.d.plans.length ?? 0, featured?.d.toBook.length ?? 0, rest.length]);
+  const lv = LEVELS[step];
+  const tripMax = lv.trips;
   const goSettings = () => navigate('/settings');
 
   return (
@@ -268,32 +298,41 @@ export function Home() {
         </>
       ) : (
         <>
-          {featured && <Feature d={featured.d} now={now} />}
-          <div className="home-lists">
-            {rest.length > 0 && (
-              <section aria-labelledby="h-up">
-                <h2 className="ed-head" id="h-up">
-                  これからの旅<small>{rest.length}</small>
-                </h2>
-                <div className="trip-lines">{rest.map(({ d }) => <TripLine key={d.trip.id} d={d} now={now} />)}</div>
-              </section>
-            )}
-            {pastRest.length > 0 && (
-              <section aria-labelledby="h-past">
-                <button className="ed-head ed-toggle" id="h-past" aria-expanded={showPast} onClick={() => setShowPast((v) => !v)}>
-                  これまでの旅<small>{pastRest.length}</small>
-                  <span className={`chev${showPast ? ' open' : ''}`} aria-hidden="true">
-                    <Icon name="chev" size={14} />
-                  </span>
+          {featured && <Feature d={featured.d} now={now} todayMax={lv.today} actMax={lv.act} />}
+          <section className="home-lists" aria-labelledby="h-trips">
+            <h2 className="ed-head" id="h-trips">
+              {rest.length > 0 ? 'これからの旅' : 'ほかの旅行'}
+              {rest.length > 0 && <small>{rest.length}</small>}
+              <span className="title-actions">
+                <button className="link-btn" onClick={() => navigate('/import')}>
+                  <Icon name="upload" /> 資料から作る
                 </button>
-                {showPast && <div className="trip-lines">{pastRest.map(({ d }) => <TripLine key={d.trip.id} d={d} now={now} />)}</div>}
-              </section>
-            )}
-          </div>
-          <button className="link-btn import-link" onClick={() => navigate('/import')}>
-            <Icon name="upload" /> 資料から旅行をつくる
-          </button>
+                {list.length > 1 && (
+                  <button className="link-btn" onClick={() => setAllTrips(true)}>
+                    すべて {list.length}
+                  </button>
+                )}
+              </span>
+            </h2>
+            {rest.length > 0 && tripMax > 0 && <div className="trip-lines">{rest.slice(0, tripMax).map(({ d }) => <TripLine key={d.trip.id} d={d} now={now} />)}</div>}
+          </section>
         </>
+      )}
+      {allTrips && (
+        <Sheet title="すべての旅行" onClose={() => setAllTrips(false)}>
+          {[...ongoing, ...upcoming].length > 0 && (
+            <>
+              <div className="list-header">これからの旅</div>
+              <div className="trip-lines">{[...ongoing, ...upcoming].map(({ d }) => <TripLine key={d.trip.id} d={d} now={now} />)}</div>
+            </>
+          )}
+          {past.length > 0 && (
+            <>
+              <div className="list-header">これまでの旅</div>
+              <div className="trip-lines">{past.map(({ d }) => <TripLine key={d.trip.id} d={d} now={now} />)}</div>
+            </>
+          )}
+        </Sheet>
       )}
 
       {list.length > 0 && (

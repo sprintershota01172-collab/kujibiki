@@ -57,15 +57,19 @@ async function tick() {
     const now = Date.now();
     const today = todayIn(deviceTimeZone(), now);
     const trips = (await listTrips()).filter((t) => t.endDate && t.endDate >= addDays(today, -1) && t.startDate && t.startDate <= addDays(today, 8));
+    // 起動していなかった間に過ぎた通知は、まとめて出すと画面を覆うので最新の1件だけ出す
+    const due: { r: Reminder; tripId: string }[] = [];
     for (const t of trips) {
       const list = await remindersForTrip(t.id);
       for (const r of list) {
         if (r.at > now || r.at < now - MISSED_WINDOW) continue;
         if (await db.fired.get(r.id)) continue;
         await db.fired.put({ id: r.id, at: now });
-        await deliver(r, t.id);
+        due.push({ r, tripId: t.id });
       }
     }
+    const latest = due.sort((a, b) => b.r.at - a.r.at)[0];
+    if (latest) await deliver(latest.r, latest.tripId);
   } catch {
     /* 通知の失敗でアプリを止めない */
   } finally {

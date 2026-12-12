@@ -16,6 +16,8 @@ for (const w of weights) {
     .replace(/,\s*url\([^)]*\.woff\)\s*format\('woff'\)/g, '')
     .replace(/url\(\.\/files\//g, "url('../node_modules/@fontsource/zen-maru-gothic/files/")
     .replace(/\.woff2\)/g, ".woff2')")
+    // 文字が後から丸ゴシックに差し替わると行の幅・高さが変わって画面がブレるので、読み込むまで（最大約3秒）表示を待つ
+    .replace(/font-display: swap;/g, 'font-display: block;')
     .replace(/\n\s*\n/g, '\n');
 }
 writeFileSync(join(root, 'src/fonts.css'), out);

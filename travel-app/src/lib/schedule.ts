@@ -63,17 +63,27 @@ export function analyzeDay(plans: Plan[], mode: MoveMode): { warnings: ScheduleW
     }
   }
 
+  // 重なりを比べる相手: 直前の「時間を占める」予定。ホテル（滞在）は他の予定と並行するので比べない
+  let block: Plan | null = null;
   for (let i = 1; i < list.length; i++) {
     const prev = list[i - 1];
     const cur = list[i];
     const ps = toMinutes(prev.startTime);
     const pe = planEndMinutes(prev);
     const cs = toMinutes(cur.startTime);
+    if (prev.type !== 'hotel') block = prev;
 
     if (ps !== null && cs !== null && cs < ps) {
       warnings.push({ planId: cur.id, level: 'warn', message: `「${prev.title}」(${prev.startTime})より前の時刻ですが、後ろに並んでいます` });
-    } else if (pe !== null && cs !== null && cs < pe && ps !== null && pe !== ps) {
-      warnings.push({ planId: cur.id, level: 'error', message: `「${prev.title}」と時間が${fmtDuration(pe - cs)}重複しています` });
+    } else if (block && cur.type !== 'hotel') {
+      const bs = toMinutes(block.startTime);
+      const be = planEndMinutes(block);
+      const ce = planEndMinutes(cur);
+      // 実際に重なっている長さ = 早く終わる方の終了 − 遅く始まる方の開始
+      const overlap = bs !== null && be !== null && cs !== null && be !== bs ? Math.min(be, ce !== null && ce > cs ? ce : cs + 1) - Math.max(bs, cs) : 0;
+      if (overlap > 0) {
+        warnings.push({ planId: cur.id, level: 'error', message: `「${block.title}」と時間が${fmtDuration(Math.max(overlap, 1))}重複しています` });
+      }
     }
 
     if (isLatLng(prev.lat, prev.lng) && isLatLng(cur.lat, cur.lng)) {

@@ -35,7 +35,7 @@ function PlanCard({ plan, warnings, onOpen, readOnly, pos }: { plan: Plan; warni
         <button className="it-main" onClick={onOpen} aria-label={`${plan.title}を開く`}>
           <span className="it-time">
             {plan.startTime ? <b>{plan.startTime}</b> : <b className="faint">--:--</b>}
-            {plan.endTime && <small>{plan.endTime}</small>}
+            {plan.endTime && <small>{plan.startTime && plan.endTime < plan.startTime ? `翌${plan.endTime}` : plan.endTime}</small>}
             {!plan.endTime && plan.durationMin ? <small>{fmtDuration(plan.durationMin)}</small> : null}
           </span>
           <span className="it-rail" aria-hidden="true">
