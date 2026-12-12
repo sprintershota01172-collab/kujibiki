@@ -19,6 +19,7 @@ import { DateField, DurationStepper, TimeField } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
 import { useTripCtx } from './TripShell';
 import { fmtDateTime } from '../lib/dates';
+import { SourceLine } from '../ui/SourceLine';
 
 const EXP_CAT: Record<PlanType, ExpenseCategory> = {
   flight: 'flight', train: 'transport', bus: 'transport', car: 'transport', hotel: 'hotel', restaurant: 'food', sightseeing: 'activity', shopping: 'shopping', free: 'other', other: 'other',
@@ -66,6 +67,7 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
         cost: c,
         durationMin: dur,
       };
+      delete (fields as { src?: unknown }).src;
       let saved: Plan;
       if (plan) {
         const moved = plan.date !== d.date;
@@ -166,6 +168,7 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
         )
       }
     >
+      <SourceLine src={plan?.src} table="plans" id={plan?.id} readOnly={readOnly} />
       <div className="form">
         {plan && (
           <div className="grid3">

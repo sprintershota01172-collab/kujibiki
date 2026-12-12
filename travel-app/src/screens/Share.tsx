@@ -8,6 +8,7 @@ import { removeRecord, restoreRecord, updateRecord } from '../lib/repo';
 import type { Member } from '../lib/sync/cloud';
 import { getSyncStatus, startSharing, stopSharingLocal, subscribeSync, syncNow, syncVersion } from '../lib/sync/manager';
 import { exportTrip } from '../lib/transfer';
+import { exportOpenJson } from '../lib/openExport';
 import type { ConflictLog, Role } from '../lib/types';
 import { Empty, Field, Segmented } from '../ui/form';
 import { Icon } from '../ui/Icon';
@@ -339,6 +340,25 @@ export default function Share() {
           <div className="grow">
             <div className="label">旅行を書き出す</div>
             <div className="sub">予定・予約・支出・写真を1つのファイルに（暗号化保管庫は含みません）</div>
+          </div>
+        </button>
+        <button
+          className="row indent"
+          onClick={async () => {
+            try {
+              const blob = await exportOpenJson(trip.id);
+              const safe = trip.name.replace(/[\\/:*?"<>|]/g, '_').slice(0, 40) || 'trip';
+              const r = await shareOrDownload(blob, `${safe}.trip.json`);
+              if (r !== 'cancelled') toast.show('連携用データを書き出しました');
+            } catch (e) {
+              toast.show(errorText(e), { kind: 'error' });
+            }
+          }}
+        >
+          <Glyph icon="share" />
+          <div className="grow">
+            <div className="label">連携用データ（JSON）を書き出す</div>
+            <div className="sub">フライト・宿泊・予定・支払い・やること・書類の対応関係を、外部のAIや旅行サービスが読める形式で（ファイル本体・保管庫は含みません）</div>
           </div>
         </button>
       </div>

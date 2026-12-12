@@ -169,9 +169,9 @@ export default function Schedule() {
     if (openId) {
       const p = plans.find((x) => x.id === openId);
       if (p) {
-        setDate(p.date);
+        if (days.includes(p.date)) setDate(p.date);
         setEditing(p);
-        navigate(`/t/${trip.id}/schedule?date=${p.date}`, { replace: true });
+        navigate(`/t/${trip.id}/schedule${days.includes(p.date) ? `?date=${p.date}` : ''}`, { replace: true });
       }
     }
   }, [openId, plans, trip.id]);
@@ -407,10 +407,10 @@ export default function Schedule() {
         <div className="banner warn" style={{ marginTop: 16 }}>
           <Icon name="alert" />
           <div className="grow">
-            <b>旅行期間外の予定が{outside.length}件あります</b>
+            <b>{outside.every((p) => !p.date) ? `日付未定の予定が${outside.length}件あります` : `旅行期間外・日付未定の予定が${outside.length}件あります`}</b>
             {outside.slice(0, 3).map((p) => (
               <button key={p.id} className="text-btn" style={{ display: 'block', padding: '4px 0', minHeight: 32 }} onClick={() => setEditing(p)}>
-                {p.date} {p.title}
+                {p.date || '日付未定'} {p.title}
               </button>
             ))}
           </div>

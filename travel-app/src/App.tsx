@@ -13,6 +13,7 @@ import { TripShell } from './screens/TripShell';
 
 const AppSettings = lazy(() => import('./screens/AppSettings'));
 const Join = lazy(() => import('./screens/Join'));
+const ImportScreen = lazy(() => import('./screens/Import'));
 
 function Loading() {
   return (
@@ -64,6 +65,7 @@ export function App() {
   let screen;
   if (parts[0] === 't' && parts[1]) screen = <TripShell tripId={parts[1]} tab={parts[2] ?? ''} />;
   else if (parts[0] === 'settings') screen = <AppSettings />;
+  else if (parts[0] === 'import') screen = <ImportScreen trip={null} />;
   else if (parts[0] === 'join' && parts[1]) screen = <Join token={parts[1]} />;
   else screen = <Home />;
 

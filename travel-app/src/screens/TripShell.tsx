@@ -26,6 +26,8 @@ const Share = lazy(() => import('./Share'));
 const Assistant = lazy(() => import('./Assistant'));
 const Journal = lazy(() => import('./Journal'));
 const Notifications = lazy(() => import('./Notifications'));
+const ImportScreen = lazy(() => import('./Import'));
+const Spots = lazy(() => import('./Spots'));
 
 /** タブ切り替え時に読み込み表示がちらつかないよう、主要画面を空き時間に先読みしておく */
 let prefetched = false;
@@ -63,10 +65,12 @@ const TABS: { key: string; label: string; icon: IconName; also?: string[] }[] = 
 ];
 
 export const MORE: { key: string; label: string; icon: IconName; desc: string }[] = [
+  { key: 'import', label: '資料を読み込む', icon: 'upload', desc: 'PDF・画像から自動登録' },
+  { key: 'spots', label: '観光・グルメ', icon: 'landmark', desc: '行きたい場所と予約状況' },
   { key: 'packing', label: '持ち物・準備', icon: 'checklist', desc: 'チェックリストとやること' },
   { key: 'docs', label: '書類', icon: 'folder', desc: 'パスポート・eチケット・保険' },
   { key: 'journal', label: '旅の記録', icon: 'book', desc: '写真・感想・評価' },
-  { key: 'ai', label: 'AIアシスタント', icon: 'sparkle', desc: '日程案・スポット提案・質問' },
+  { key: 'ai', label: 'アシスタント', icon: 'sparkle', desc: '予定・予約の質問、日程の提案' },
   { key: 'share', label: '共有・メンバー', icon: 'users', desc: '招待・同期・書き出し' },
   { key: 'notify', label: '通知', icon: 'bell', desc: 'リマインダー・カレンダー連携' },
 ];
@@ -246,6 +250,12 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
     case 'notify':
       content = <Notifications />;
       break;
+    case 'import':
+      content = <ImportScreen trip={trip} />;
+      break;
+    case 'spots':
+      content = <Spots />;
+      break;
     default:
       content = (
         <div className="screen">
@@ -259,7 +269,7 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
   return (
     <TripCtx.Provider value={{ trip, readOnly }}>
       <div className="trip-layout">
-        <div className={`tabbar${tab === 'ai' ? ' hide-mobile' : ''}`}>
+        <div className={`tabbar${tab === 'ai' || tab === 'import' ? ' hide-mobile' : ''}`}>
           <div className="rail-title">
             <button onClick={() => navigate('/')}>
               <Icon name="back" /> 旅行一覧

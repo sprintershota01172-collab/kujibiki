@@ -10,7 +10,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHOTS = path.join(__dirname, 'screenshots');
 fs.mkdirSync(SHOTS, { recursive: true });
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const MIME = { '.mjs': 'text/javascript', '.woff2': 'font/woff2', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
 function serve() {
   return new Promise((resolve) => {
@@ -421,7 +421,8 @@ function check(name, ok, detail = '') {
     for (const [tab, text, n] of [
       ['map', '訪問順', '09-map'],
       ['bookings', 'フライト', '10-bookings'],
-      ['ai', 'AIアシスタントは未設定です', '11-ai'],
+      ['ai', 'AIを設定すると', '11-ai'],
+      ['spots', '要予約', '11b-spots'],
       ['notify', 'カレンダーに追加', '12-notify'],
       ['share', '旅行を書き出す', '13-share'],
       ['journal', '旅の評価', '14-journal'],
@@ -445,6 +446,121 @@ function check(name, ok, detail = '') {
     await page.goto(`${base}#/settings`);
     check('画面表示: 設定', await page.getByText('経路案内に使う地図アプリ').waitFor({ timeout: 5000 }).then(() => true).catch(() => false));
     await shot('15-settings');
+
+    // 7b. アシスタントの即答（AIなし・登録データから）
+    await page.goto(`${base}#/t/${tripId}/ai`);
+    await page.getByRole('button', { name: 'チェックイン時間は？' }).click();
+    const ans = await page.locator('.bubble.assistant').last().textContent().catch(() => '');
+    check('アシスタント: 登録データから即答（AI未設定でも動作）', /チェックイン|ホテル/.test(ans || ''), (ans || '').slice(0, 80));
+
+    // 7c. 資料を読み込む（AI未設定 → 端末内の簡易読み取り）: PDF を生成して読み込み → 確認 → 一括登録 → 再読み込みは重複
+    {
+      const gen = await ctx.newPage();
+      await gen.setContent(`<html><body style="font-family:sans-serif;font-size:14px">
+        <h1>E-Ticket Itinerary / ご旅程</h1>
+        <p>Flight BR 108 TSA ${addDays(1).replace(/-/g, '/')} 08:10 HND 12:20</p>
+        <p>Booking reference: QX7P2L</p>
+        <p>Hotel: Palais de Chine Hotel</p>
+        <p>Check-in ${addDays(1).replace(/-/g, '/')} 15:00</p>
+        <p>Check-out ${addDays(2).replace(/-/g, '/')} 11:00</p>
+        <p>Total JPY 86,400</p></body></html>`);
+      const pdf = await gen.pdf({ format: 'A4' });
+      await gen.close();
+      await page.goto(`${base}#/t/${tripId}/import`);
+      await page.getByText('簡易読み取り（端末内）').first().waitFor({ timeout: 5000 });
+      await page.locator('[data-testid=import-input]').setInputFiles({ name: 'itinerary.pdf', mimeType: 'application/pdf', buffer: pdf });
+      const found = await page.getByText('BR 108').first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+      check('資料読み込み: PDFからフライトを抽出', found);
+      check('資料読み込み: ホテル・支払いも分類', (await page.getByText('Palais de Chine Hotel').count()) > 0 && (await page.getByText('支払い').count()) > 0);
+      check('資料読み込み: 推測した値は「要確認」', (await page.locator('.badge.warn', { hasText: '要確認' }).count()) > 0);
+      await shot('18-import-review');
+      await page.getByRole('button', { name: /一括登録/ }).click();
+      await page.getByText('登録しました').first().waitFor({ timeout: 10000 });
+      const db1 = await page.evaluate(() => new Promise((res) => {
+        const r = indexedDB.open('tabiori');
+        r.onsuccess = () => {
+          const tx = r.result.transaction(['flights', 'hotels', 'docs', 'expenses']);
+          const out = {};
+          let n = 0;
+          for (const t of ['flights', 'hotels', 'docs', 'expenses']) { const q = tx.objectStore(t).getAll(); q.onsuccess = () => { out[t] = q.result; if (++n === 4) res(out); }; }
+        };
+      }));
+      const fl = db1.flights.find((f) => f.flightNo === 'BR 108');
+      const doc = db1.docs.find((d) => d.imported && d.imported.fileName === 'itinerary.pdf');
+      check('一括登録: フライトに予約番号・出どころ（書類・ページ）', !!fl && fl.bookingRef === 'QX7P2L' && fl.depTz === 'Asia/Taipei' && fl.arrTz === 'Asia/Tokyo' && fl.src && doc && fl.src.docId === doc.id && fl.src.page === 1 && fl.attachmentIds.length === 1);
+      check('一括登録: ホテルと書類（原本・ハッシュ・登録レコード）', db1.hotels.some((h) => h.name.includes('Palais de Chine')) && doc && doc.imported.hash.length === 64 && doc.imported.records.length >= 2);
+      await shot('19-import-done');
+      // 同じファイルをもう一度（「ほかの資料も読み込む」から）
+      await page.getByRole('button', { name: 'ほかの資料も読み込む' }).click();
+      await page.locator('[data-testid=import-input]').setInputFiles({ name: 'itinerary.pdf', mimeType: 'application/pdf', buffer: pdf });
+      await page.getByText('読み込み済みです').first().waitFor({ timeout: 20000 });
+      const dupOk = (await page.getByText('登録済みと重複').count()) > 0 && (await page.getByRole('button', { name: '原本だけ保存' }).count()) === 1;
+      check('二重登録防止: 同じファイル・既存データとの重複を検出して選択しない', dupOk);
+      await page.goto(`${base}#/t/${tripId}/bookings`);
+      check('予約画面に反映', await page.getByText('BR 108').first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false));
+    }
+
+    // 7d. AIで読み取り（Claude API は固定応答に差し替え）→ 資料から新しい旅行を作成
+    {
+      const blank = (kind, o) => Object.assign({ kind, page: 1, confidence: 'high', uncertainFields: [], evidence: '', title: '', airline: '', flightNo: '', fromCode: '', fromName: '', toCode: '', toName: '', depDate: '', depTime: '', arrDate: '', arrTime: '', timeBasis: 'local', depTerminal: '', arrTerminal: '', seat: '', cabin: '', baggage: '', checkin: '', checkInDate: '', checkInTime: '', checkOutDate: '', checkOutTime: '', guests: '', roomType: '', paymentStatus: 'unknown', requests: '', address: '', phone: '', date: '', startTime: '', endTime: '', durationMin: '', hours: '', partySize: '', bookingStatus: 'unknown', url: '', bookingRef: '', amount: '', currency: '', paidAmount: '', dueDate: '', notes: '' }, o);
+      const d1 = '2027-03-20', d2 = '2027-03-23';
+      const extraction = {
+        documentType: 'itinerary', summary: 'ソウル3泊4日 旅程表',
+        trip: { destination: 'ソウル', startDate: d1, endDate: d2, travelers: '2', budget: '', totalCost: '180000', paid: '50000', balance: '130000', balanceDue: '2027-02-20', currency: 'JPY', notes: '集合は出発2時間前' },
+        items: [
+          blank('flight', { flightNo: 'KE 704', airline: '大韓航空', fromCode: 'NRT', toCode: 'ICN', depDate: d1, depTime: '09:55', arrDate: d1, arrTime: '12:35', seat: '32A', cabin: 'エコノミー', bookingRef: 'K3ZQ9P', evidence: 'KE704 成田 09:55' }),
+          blank('hotel', { page: 2, title: 'ロッテホテル ソウル', checkInDate: d1, checkInTime: '15:00', checkOutDate: d2, checkOutTime: '', guests: '2', roomType: 'ツイン', bookingRef: 'LT-88812', amount: '450000', currency: 'KRW', paymentStatus: 'onsite', uncertainFields: ['checkOutTime'] }),
+          blank('restaurant', { page: 2, title: '明洞 参鶏湯', date: '2027-03-21', startTime: '18:00', partySize: '2', bookingStatus: 'needed' }),
+          blank('todo', { page: 3, title: '残金の支払い', dueDate: '2027-02-20' }),
+        ],
+      };
+      let aiReq = null;
+      await page.route('https://api.anthropic.com/**', async (r) => {
+        aiReq = r.request().postDataJSON();
+        await r.fulfill({ json: { id: 'msg_test', type: 'message', role: 'assistant', model: 'test', content: [{ type: 'text', text: JSON.stringify(extraction) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } } });
+      });
+      await page.evaluate(() => new Promise((res) => {
+        const r = indexedDB.open('tabiori');
+        r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ key: 'ai', value: { mode: 'key', apiKey: 'sk-test-dummy' } }); tx.oncomplete = () => res(); };
+      }));
+      await page.goto(`${base}#/`);
+      await page.goto(`${base}#/import`);
+      await page.getByText('AIで読み取り（Claude）').first().waitFor({ timeout: 5000 });
+      const img = fs.readFileSync(path.join(__dirname, '..', 'public', 'icons', 'icon-192.png'));
+      await page.locator('[data-testid=import-input]').setInputFiles({ name: 'seoul.png', mimeType: 'image/png', buffer: img });
+      const got = await page.getByText('KE 704').first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+      const blocks = aiReq && aiReq.messages && aiReq.messages[0].content;
+      check('AI読み取り: 画像を送り、構造化データを受け取る', got && Array.isArray(blocks) && blocks[0].type === 'image' && !!aiReq.output_config, aiReq ? JSON.stringify(aiReq).slice(0, 120) : 'no request');
+      check('AI読み取り: レストラン（要予約）・やること・残金を分類', (await page.getByText('明洞 参鶏湯').count()) > 0 && (await page.getByText('要予約').count()) > 0 && (await page.getByText('残金').count()) > 0);
+      check('AI読み取り: 要確認の項目に印', (await page.locator('.badge.warn', { hasText: '要確認' }).count()) > 0);
+      await shot('20-import-ai-review');
+      await page.getByRole('button', { name: /一括登録/ }).click();
+      await page.getByText('登録しました').first().waitFor({ timeout: 10000 });
+      await page.getByRole('button', { name: '旅行の概要へ' }).click();
+      const newTrip = await page.locator('.trip-head h1').first().textContent({ timeout: 5000 }).catch(() => '');
+      check('資料から新しい旅行を作成（行き先・期間）', /ソウル/.test(newTrip || ''), newTrip || '');
+      const newId = page.url().split('#/t/')[1].split('/')[0];
+      const db2 = await page.evaluate((id) => new Promise((res) => {
+        const r = indexedDB.open('tabiori');
+        r.onsuccess = () => {
+          const out = {}; let n = 0; const names = ['trips', 'flights', 'hotels', 'plans', 'tasks', 'expenses'];
+          const tx = r.result.transaction(names);
+          for (const t of names) { const q = tx.objectStore(t).getAll(); q.onsuccess = () => { out[t] = q.result.filter((x) => x.tripId === id); if (++n === names.length) res(out); }; }
+        };
+      }), newId);
+      const t2 = db2.trips[0];
+      const h2 = db2.hotels[0];
+      check('新しい旅行: 日程・タイムゾーン・現地通貨', t2 && t2.startDate === d1 && t2.endDate === d2 && t2.timezone === 'Asia/Seoul' && t2.localCurrency === 'KRW', t2 ? `${t2.startDate} ${t2.endDate} ${t2.timezone} ${t2.localCurrency}` : '');
+      check('新しい旅行: ホテル（現地払い・要確認）・予定（要予約）・やること・支出', h2 && h2.payment === 'onsite' && h2.src.unverified.includes('checkOutTime') && db2.plans.some((p) => p.type === 'restaurant' && p.needsBooking && !p.booked && p.partySize === 2) && db2.tasks.length === 1 && db2.expenses.some((e) => e.currency === 'KRW' && e.amount === 450000));
+      await page.goto(`${base}#/t/${newId}/spots`);
+      check('観光・グルメ: 未予約を表示', await page.getByText('まだ予約していない場所が1件').first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false));
+      await shot('21-spots');
+      await page.unroute('https://api.anthropic.com/**');
+      await page.evaluate(() => new Promise((res) => {
+        const r = indexedDB.open('tabiori');
+        r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').delete('ai'); tx.oncomplete = () => res(); };
+      }));
+    }
 
     // 8. オフライン（Service Worker からの起動とデータ保持）
     await page.goto(base);

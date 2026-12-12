@@ -20,6 +20,23 @@ export interface Meta {
   _base?: Record<string, unknown> | null;
 }
 
+/**
+ * 資料（PDF・画像）から自動登録したレコードの出どころ。
+ * どの書類（TravelDoc）の何ページから取り出したか、確認が必要な項目はどれかを記録する。
+ */
+export interface Provenance {
+  /** 元資料（TravelDoc.id）。書類画面から原本を開ける */
+  docId: ID;
+  /** 元資料のページ（1始まり、不明なら null） */
+  page: number | null;
+  /** 取り込み1回ごとのID */
+  importId: string;
+  /** 読み取りの確からしさ */
+  confidence: 'high' | 'medium' | 'low';
+  /** 推測・読み取りに自信がない項目（フィールド名）。ユーザーが確認するまで「要確認」と表示 */
+  unverified: string[];
+}
+
 export interface Traveler {
   id: ID;
   name: string;
@@ -99,6 +116,11 @@ export interface Plan extends Meta {
   booked: boolean;
   /** 予算に計上した支出のID */
   expenseId: ID | null;
+  /** 予約人数（資料から取り込んだ場合） */
+  partySize?: number | null;
+  /** 営業時間（資料に記載があれば） */
+  hours?: string;
+  src?: Provenance;
 }
 
 export interface Flight extends Meta {
@@ -124,6 +146,11 @@ export interface Flight extends Meta {
   attachmentIds: ID[];
   memo: string;
   expenseId: ID | null;
+  /** 座席クラス（エコノミーなど） */
+  cabin?: string;
+  /** チェックイン（搭乗手続き）情報 */
+  checkin?: string;
+  src?: Provenance;
 }
 
 export interface Hotel extends Meta {
@@ -144,6 +171,12 @@ export interface Hotel extends Meta {
   attachmentIds: ID[];
   memo: string;
   expenseId: ID | null;
+  guests?: number | null;
+  /** 支払い状況 */
+  payment?: '' | 'paid' | 'unpaid' | 'partial' | 'onsite';
+  /** 特別リクエスト */
+  requests?: string;
+  src?: Provenance;
 }
 
 export const EXPENSE_CATEGORIES = [
@@ -180,6 +213,7 @@ export interface Expense extends Meta {
   receiptIds: ID[];
   memo: string;
   source: { kind: 'plan' | 'flight' | 'hotel'; id: ID } | null;
+  src?: Provenance;
 }
 
 export const PACKING_CATEGORIES = [
@@ -204,12 +238,19 @@ export interface PackingItem extends Meta {
   assignee: ID | null; // Traveler.id, null = 共用
   qty: number;
   order: number;
+  /** どのリストか（未設定 = 持ち物）。お土産リストは 'souvenir' */
+  list?: 'packing' | 'souvenir';
+  /** お土産: 渡す相手 */
+  forWhom?: string;
+  /** お土産: 予算・価格（旅行先通貨） */
+  price?: number | null;
 }
 
 export interface Task extends Meta {
   title: string;
   due: string; // YYYY-MM-DD or ''
   done: boolean;
+  src?: Provenance;
 }
 
 export const DOC_TYPES = [
@@ -230,6 +271,22 @@ export interface TravelDoc extends Meta {
   attachmentIds: ID[];
   memo: string;
   pinned: boolean;
+  /** 「資料を読み込む」で取り込んだ書類の記録（同じファイルの二重登録防止・抽出データとの紐づけ） */
+  imported?: ImportRecord;
+}
+
+export interface ImportRecord {
+  importId: string;
+  /** 元ファイルの SHA-256（16進） */
+  hash: string;
+  fileName: string;
+  pages: number | null;
+  importedAt: number;
+  /** 読み取り方法: AI（Claude）または端末内の簡易読み取り */
+  method: 'ai' | 'text';
+  summary: string;
+  /** この資料から登録したレコード */
+  records: { table: SyncTable; id: ID }[];
 }
 
 export interface JournalEntry extends Meta {

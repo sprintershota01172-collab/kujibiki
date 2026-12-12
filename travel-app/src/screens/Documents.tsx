@@ -7,7 +7,8 @@ import { blankDoc } from '../lib/defaults';
 import { checkFile, compressImage } from '../lib/files';
 import { DOC_LABEL } from '../lib/labels';
 import { createRecord, removeRecord, restoreRecord, updateRecord } from '../lib/repo';
-import { DOC_TYPES, type DocType, type TravelDoc, type VaultEntry } from '../lib/types';
+import { DOC_TYPES, type DocType, type SyncTable, type TravelDoc, type VaultEntry } from '../lib/types';
+import { fmtDateTime } from '../lib/dates';
 import { clean } from '../lib/validate';
 import { deleteEntry, hasVault, isUnlocked, lock, readEntry, readFile, resetVault, saveEntry, setupVault, unlock, vaultStore, type VaultFields } from '../lib/vault';
 import { AttachmentField, FileViewer } from '../ui/attachments';
@@ -19,6 +20,46 @@ import { Sheet } from '../ui/Sheet';
 import { errorText, useToast } from '../ui/toast';
 import { SyncBadge, TripHeader, useTripCtx } from './TripShell';
 import { Glyph } from '../ui/kit';
+
+const TABLE_INFO: Partial<Record<SyncTable, { label: string; path: (id: string) => string }>> = {
+  flights: { label: 'フライト', path: () => 'bookings' },
+  hotels: { label: 'ホテル', path: () => 'bookings' },
+  plans: { label: '予定', path: (id) => `schedule?open=${id}` },
+  expenses: { label: '支払い', path: () => 'budget' },
+  tasks: { label: 'やること', path: () => 'packing?tab=tasks' },
+};
+
+/** 取り込み記録: この資料から登録したデータ（書類 ⇄ 抽出データの紐づけ） */
+function ImportedInfo({ doc }: { doc: TravelDoc }) {
+  const { trip } = useTripCtx();
+  const rec = doc.imported!;
+  const [rows, setRows] = useState<{ table: SyncTable; id: string; title: string; deleted: boolean }[]>([]);
+  useEffect(() => {
+    void Promise.all(
+      rec.records.map(async (r) => {
+        const x = (await (db[r.table] as unknown as import('dexie').Table<Record<string, unknown>, string>).get(r.id)) ?? null;
+        const title = x ? String(x.title ?? x.name ?? (x.flightNo ? `${x.flightNo} ${x.fromCode ?? ''}→${x.toCode ?? ''}` : '')) : '（見つかりません）';
+        return { ...r, title, deleted: !x || x.deleted === 1 };
+      }),
+    ).then(setRows);
+  }, [rec.records]);
+  return (
+    <div className="src-box">
+      <div className="src-line"><Icon name="upload" size={14} /> {fmtDateTime(rec.importedAt)} に「{rec.fileName}」を{rec.method === 'ai' ? 'AI' : '簡易読み取り'}で取り込み{rec.pages ? `（${rec.pages}ページ）` : ''}</div>
+      {rows.length > 0 && (
+        <div className="list" style={{ marginTop: 6 }}>
+          {rows.map((r) => (
+            <button key={r.id} className="row tight" disabled={r.deleted} onClick={() => navigate(`/t/${trip.id}/${TABLE_INFO[r.table]?.path(r.id) ?? ''}`)}>
+              <span className="badge">{TABLE_INFO[r.table]?.label ?? r.table}</span>
+              <div className="grow label ellipsis" style={r.deleted ? { textDecoration: 'line-through', color: 'var(--text3)' } : undefined}>{r.title}</div>
+              {!r.deleted && <span className="chev"><Icon name="chev" /></span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function DocSheet({ doc, onClose }: { doc?: TravelDoc; onClose: () => void }) {
   const { trip, readOnly } = useTripCtx();
@@ -39,6 +80,7 @@ function DocSheet({ doc, onClose }: { doc?: TravelDoc; onClose: () => void }) {
   };
   return (
     <Sheet title={doc ? doc.title : '書類を追加'} onClose={onClose} full action={!readOnly && <button className="text-btn bold" onClick={save}>保存</button>}>
+      {doc?.imported && <ImportedInfo doc={doc} />}
       {doc && doc.attachmentIds.length > 0 && (
         <div className="stack" style={{ marginBottom: 16 }}>
           {doc.attachmentIds.map((id, i) => (
@@ -351,7 +393,7 @@ export default function Documents() {
     if (!openId) return;
     const d = docs.find((x) => x.id === openId);
     if (d) {
-      if (d.attachmentIds.length === 1) setView(d.attachmentIds[0]);
+      if (d.attachmentIds.length === 1 && !d.imported) setView(d.attachmentIds[0]);
       else setOpen(d);
       navigate(`/t/${trip.id}/docs`, { replace: true });
     }
