@@ -120,7 +120,7 @@ export function computeReminders(
   }
 
   if (prefs.packing.on && isValidDate(trip.startDate)) {
-    const left = data.packing.filter((i) => !i.checked).length;
+    const left = data.packing.filter((i) => !i.checked && i.list !== 'souvenir').length;
     const t = at(addDays(trip.startDate, -2), '20:00', homeTz);
     if (left > 0 && t) out.push({ id: `pk:${trip.id}:${trip.startDate}`, type: 'packing', at: t, title: `持ち物が${left}件 未準備です`, body: `「${trip.name}」の出発まであと2日。持ち物リストを確認しましょう。`, eventStart: null, eventEnd: null, location: '' });
   }

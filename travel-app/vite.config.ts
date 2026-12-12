@@ -79,8 +79,8 @@ export default defineConfig(({ mode }) => {
           scope: './',
           display: 'standalone',
           orientation: 'portrait',
-          background_color: '#f4f1ea',
-          theme_color: '#f4f1ea',
+          background_color: '#f7f4ec',
+          theme_color: '#f7f4ec',
           icons: [
             { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
             { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -89,10 +89,21 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
+          // 和文フォント（Noto Sans JP）は文字種ごとに分割された約120ファイル。必要な分だけ実行時に読み込んでキャッシュする
+          globIgnores: ['**/noto-sans-jp-*.woff2'],
           importScripts: ['sw-notify.js'],
           navigateFallback: 'index.html',
           cleanupOutdatedCaches: true,
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/noto-sans-jp-.*\.woff2$/,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'fonts-jp',
+                expiration: { maxEntries: 160, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
             {
               // 一度表示した地図タイルはオフラインでも表示できるようにキャッシュ
               urlPattern: /^https:\/\/(?:[abc]\.)?tile\.openstreetmap\.org\/.*/,

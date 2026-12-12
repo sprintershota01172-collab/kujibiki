@@ -54,7 +54,7 @@ function TimelineRow({ it, nowMin, isToday }: { it: TimelineItem; nowMin: number
 }
 
 export function Dashboard({ onMore }: { onMore: () => void }) {
-  const { trip } = useTripCtx();
+  const { trip, readOnly } = useTripCtx();
   const now = useNow(30000);
   const online = useOnline();
   const phase = tripPhase(trip, now);
@@ -62,7 +62,7 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   const flights = useTripRows('flights', trip.id) ?? [];
   const hotels = useTripRows('hotels', trip.id) ?? [];
   const expenses = useTripRows('expenses', trip.id) ?? [];
-  const packing = useTripRows('packing', trip.id) ?? [];
+  const packing = (useTripRows('packing', trip.id) ?? []).filter((i) => i.list !== 'souvenir');
   const tasks = useTripRows('tasks', trip.id) ?? [];
   const docs = useTripRows('docs', trip.id) ?? [];
   const conflicts = useLiveQuery(() => db.conflicts.where('tripId').equals(trip.id).filter((c) => !c.resolved).count(), [trip.id]) ?? 0;
@@ -197,6 +197,13 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
           )}
         </button>
       </section>
+      {!readOnly && (
+        <button className="import-cta" onClick={() => navigate(`/t/${trip.id}/import`)}>
+          <Icon name="upload" />
+          <span className="grow"><b>資料を読み込む</b><small>旅程表・予約確認書から一括登録</small></span>
+          <span className="chev"><Icon name="chev" /></span>
+        </button>
+      )}
 
       <div className="dash-grid">
         <div>

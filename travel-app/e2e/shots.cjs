@@ -70,7 +70,7 @@ const srv = http.createServer((req, res) => {
   const T = `${base}#/t/${tripId}`;
   const screens = [
     ['02-dashboard', ''], ['03-schedule', '/schedule'], ['04-map', '/map'], ['05-bookings', '/bookings'], ['06-budget', '/budget'],
-    ['07-packing', '/packing'], ['08-docs', '/docs'], ['09-share', '/share'], ['10-ai', '/ai'], ['11-journal', '/journal'], ['12-notify', '/notify'],
+    ['07-packing', '/packing'], ['07b-tasks', '/packing?tab=tasks'], ['07c-souvenir', '/packing?tab=souvenir'], ['08-docs', '/docs'], ['08b-spots', '/spots'], ['08c-import', '/import'], ['09-share', '/share'], ['10-ai', '/ai'], ['11-journal', '/journal'], ['12-notify', '/notify'],
   ];
   for (const [name, p] of screens) {
     await page.goto(`${T}${p}`);

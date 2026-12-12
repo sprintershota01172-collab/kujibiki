@@ -251,6 +251,9 @@ export function Home() {
             <button className="btn" onClick={() => setCreating(true)}>
               <Icon name="plus" /> 旅行を作成
             </button>
+            <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => navigate('/import')}>
+              <Icon name="upload" /> 資料（PDF・画像）から旅行をつくる
+            </button>
           </div>
         </>
       ) : (
@@ -274,6 +277,11 @@ export function Home() {
               </section>
             )}
           </div>
+          <button className="import-cta" style={{ marginTop: 20 }} onClick={() => navigate('/import')}>
+            <Icon name="upload" />
+            <span className="grow"><b>資料から旅行をつくる</b><small>PDF・画像から新しい旅行に一括登録</small></span>
+            <span className="chev"><Icon name="chev" /></span>
+          </button>
         </>
       )}
 

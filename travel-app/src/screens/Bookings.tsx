@@ -19,6 +19,8 @@ import { Sheet } from '../ui/Sheet';
 import { DateField, TimeField, tripDayChips } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
 import { SyncBadge, useTripCtx } from './TripShell';
+import { SourceLine, unverifiedLabels } from '../ui/SourceLine';
+import { Segmented } from '../ui/form';
 import { Glyph, NavBar, SectionTitle } from '../ui/kit';
 import { flightLabel, FlightTicket, mdw, PlacePhoto } from '../ui/visual';
 import { fmtDateTime } from '../lib/dates';
@@ -108,7 +110,8 @@ function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void 
     setErrors(e);
     if (Object.keys(e).length) return;
     try {
-      const fields = { ...d, airline: clean(d.airline, 60), flightNo: clean(d.flightNo, 20).toUpperCase(), fromName: clean(d.fromName), toName: clean(d.toName), seat: clean(d.seat, 30), bookingRef: clean(d.bookingRef, 60), baggage: clean(d.baggage, 200), memo: clean(d.memo, 4000), depTerminal: clean(d.depTerminal, 40), arrTerminal: clean(d.arrTerminal, 40), price: p };
+      const fields = { ...d, airline: clean(d.airline, 60), flightNo: clean(d.flightNo, 20).toUpperCase(), fromName: clean(d.fromName), toName: clean(d.toName), seat: clean(d.seat, 30), bookingRef: clean(d.bookingRef, 60), baggage: clean(d.baggage, 200), memo: clean(d.memo, 4000), depTerminal: clean(d.depTerminal, 40), arrTerminal: clean(d.arrTerminal, 40), price: p, cabin: clean(d.cabin ?? '', 40), checkin: clean(d.checkin ?? '', 300) };
+      delete (fields as { src?: unknown }).src;
       const saved = flight ? (await updateRecord('flights', flight.id, fields))! : await createRecord('flights', fields);
       const name = [saved.airline, saved.flightNo].filter(Boolean).join(' ');
       const expenseId = await syncLinkedExpense(trip, { kind: 'flight', id: saved.id }, saved.expenseId, { title: `航空券 ${name} ${saved.fromCode}→${saved.toCode}`, category: 'flight', amount: p, currency: saved.currency, date: saved.depDate, confirmed: !!saved.bookingRef });
@@ -122,6 +125,7 @@ function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void 
 
   return (
     <Sheet title={flight ? 'フライト' : 'フライトを追加'} onClose={onClose} full dirty={dirty} action={!readOnly && <button className="text-btn bold" onClick={save}>保存</button>}>
+      <SourceLine src={flight?.src} table="flights" id={flight?.id} readOnly={readOnly} />
       <fieldset disabled={readOnly} className="form" style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="row2">
           <Field label="航空会社" htmlFor="ff-air">
@@ -194,8 +198,16 @@ function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void 
             <input id="ff-ref" className="input" value={d.bookingRef} maxLength={60} autoCapitalize="characters" onChange={(e) => set('bookingRef', e.target.value)} />
           </Field>
         </div>
-        <Field label="預け入れ荷物" htmlFor="ff-bag">
-          <input id="ff-bag" className="input" value={d.baggage} maxLength={200} placeholder="23kg × 2個" onChange={(e) => set('baggage', e.target.value)} />
+        <div className="row2">
+          <Field label="クラス" htmlFor="ff-cabin">
+            <input id="ff-cabin" className="input" value={d.cabin ?? ''} maxLength={40} placeholder="エコノミー" onChange={(e) => set('cabin', e.target.value)} />
+          </Field>
+          <Field label="預け入れ荷物" htmlFor="ff-bag">
+            <input id="ff-bag" className="input" value={d.baggage} maxLength={200} placeholder="23kg × 2個" onChange={(e) => set('baggage', e.target.value)} />
+          </Field>
+        </div>
+        <Field label="チェックイン（搭乗手続き）" htmlFor="ff-checkin">
+          <input id="ff-checkin" className="input" value={d.checkin ?? ''} maxLength={300} placeholder="例: 出発24時間前からオンライン可" onChange={(e) => set('checkin', e.target.value)} />
         </Field>
         <div className="row2">
           <Field label="料金（予算に計上）" error={errors.price} htmlFor="ff-price">
@@ -259,7 +271,8 @@ function HotelForm({ hotel, onClose }: { hotel?: Hotel; onClose: () => void }) {
     setErrors(e);
     if (Object.keys(e).length) return;
     try {
-      const fields = { ...d, name: clean(d.name), address: clean(d.address, 300), bookingRef: clean(d.bookingRef, 60), roomType: clean(d.roomType, 80), phone: clean(d.phone, 40), url: d.url.trim(), memo: clean(d.memo, 4000), price: p };
+      const fields = { ...d, name: clean(d.name), address: clean(d.address, 300), bookingRef: clean(d.bookingRef, 60), roomType: clean(d.roomType, 80), phone: clean(d.phone, 40), url: d.url.trim(), memo: clean(d.memo, 4000), price: p, requests: clean(d.requests ?? '', 500) };
+      delete (fields as { src?: unknown }).src;
       const saved = hotel ? (await updateRecord('hotels', hotel.id, fields))! : await createRecord('hotels', fields);
       const expenseId = await syncLinkedExpense(trip, { kind: 'hotel', id: saved.id }, saved.expenseId, { title: `宿泊 ${saved.name}（${nights}泊）`, category: 'hotel', amount: p, currency: saved.currency, date: saved.checkInDate, confirmed: !!saved.bookingRef });
       if (expenseId !== saved.expenseId) await updateRecord('hotels', saved.id, { expenseId });
@@ -272,6 +285,7 @@ function HotelForm({ hotel, onClose }: { hotel?: Hotel; onClose: () => void }) {
 
   return (
     <Sheet title={hotel ? 'ホテル' : 'ホテルを追加'} onClose={onClose} full dirty={dirty} action={!readOnly && <button className="text-btn bold" onClick={save}>保存</button>}>
+      <SourceLine src={hotel?.src} table="hotels" id={hotel?.id} readOnly={readOnly} />
       <fieldset disabled={readOnly} className="form" style={{ border: 0, padding: 0, margin: 0 }}>
         <Field label="ホテル名" error={errors.name} htmlFor="hf-name">
           <input id="hf-name" className={`input${errors.name ? ' invalid' : ''}`} value={d.name} maxLength={120} placeholder="例: ハレクラニ" autoComplete="off" onFocus={() => setNameFocus(true)} onBlur={() => setNameFocus(false)} onChange={(e) => { set('name', e.target.value); setNameTyped(true); }} />
@@ -307,6 +321,22 @@ function HotelForm({ hotel, onClose }: { hotel?: Hotel; onClose: () => void }) {
             <input id="hf-room" className="input" value={d.roomType} maxLength={80} placeholder="ツイン" onChange={(e) => set('roomType', e.target.value)} />
           </Field>
         </div>
+        <div className="row2">
+          <Field label="人数" htmlFor="hf-guests">
+            <input id="hf-guests" className="input" inputMode="numeric" value={d.guests ?? ''} placeholder="2" onChange={(e) => { const n = parseInt(e.target.value.replace(/[^0-9]/g, ''), 10); set('guests', Number.isFinite(n) && n > 0 && n < 100 ? n : null); }} />
+          </Field>
+          <Field label="特別リクエスト" htmlFor="hf-req">
+            <input id="hf-req" className="input" value={d.requests ?? ''} maxLength={500} placeholder="禁煙・高層階" onChange={(e) => set('requests', e.target.value)} />
+          </Field>
+        </div>
+        <Field label="支払い状況">
+          <Segmented
+            label="支払い状況"
+            value={d.payment || 'none'}
+            onChange={(v) => set('payment', v === 'none' ? '' : (v as Hotel['payment']))}
+            options={[{ value: 'paid', label: '支払い済み' }, { value: 'onsite', label: '現地払い' }, { value: 'unpaid', label: '未払い' }, { value: 'none', label: '未設定' }]}
+          />
+        </Field>
         <div className="row2">
           <Field label="宿泊料金（合計）" error={errors.price} htmlFor="hf-price">
             <AmountInput id="hf-price" value={price} onChange={(v) => { setPrice(v); setDirty(true); }} />
@@ -357,6 +387,9 @@ export default function Bookings() {
   const [flight, setFlight] = useState<Flight | 'new' | null>(null);
   const [hotel, setHotel] = useState<Hotel | 'new' | null>(null);
   const [adding, setAdding] = useState(false);
+  const reservations = (useTripRows('plans', trip.id) ?? [])
+    .filter((p) => p.needsBooking || (p.bookingRef && p.type !== 'flight' && p.type !== 'hotel'))
+    .sort((a, b) => Number(a.booked) - Number(b.booked) || (a.date || '9').localeCompare(b.date || '9') || a.startTime.localeCompare(b.startTime));
 
   // ホテル未登録の夜を検出（複数ホテルを移動する旅行向け）
   const nights: string[] = [];
@@ -369,6 +402,13 @@ export default function Bookings() {
   return (
     <div className="screen bookings">
       <NavBar title="予約" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<SyncBadge />} />
+      {!readOnly && (
+        <button className="import-cta" onClick={() => navigate(`/t/${trip.id}/import`)}>
+          <Icon name="upload" />
+          <span className="grow"><b>資料を読み込む</b><small>予約確認書のPDF・画像から自動登録</small></span>
+          <span className="chev"><Icon name="chev" /></span>
+        </button>
+      )}
 
       <SectionTitle action={readOnly ? undefined : '追加'} onAction={() => setFlight('new')}>
         フライト{flights.length > 0 && <small>{flights.length}便</small>}
@@ -435,6 +475,9 @@ export default function Bookings() {
                       {h.bookingRef && <span className="badge">予約番号 {h.bookingRef}</span>}
                       {h.price !== null && <span className="badge">{fmtMoney(h.price, h.currency)}</span>}
                       {h.attachmentIds.length > 0 && <span className="badge accent"><Icon name="doc" />{h.attachmentIds.length}</span>}
+                      {h.payment === 'paid' && <span className="badge ok">支払い済み</span>}
+                      {(h.payment === 'unpaid' || h.payment === 'onsite') && <span className="badge warn">{h.payment === 'onsite' ? '現地払い' : '未払い'}</span>}
+                      {unverifiedLabels(h.src).length > 0 && <span className="badge warn">要確認</span>}
                     </span>
                   )}
                 </button>
@@ -456,6 +499,26 @@ export default function Bookings() {
           <div className="grow">宿泊先が未登録の夜: {uncovered.map((n) => fmtDateShort(n)).join('、')}</div>
         </div>
       )}
+      <SectionTitle action="一覧" onAction={() => navigate(`/t/${trip.id}/spots`)}>
+        レストラン・観光の予約{reservations.length > 0 && <small>{reservations.filter((p) => p.booked).length}/{reservations.length}件 予約済み</small>}
+      </SectionTitle>
+      {reservations.length === 0 ? (
+        <p className="caption">予約が必要な予定はありません。予定の「予約が必要」をオンにすると、ここで予約状況を管理できます。</p>
+      ) : (
+        <div className="list">
+          {reservations.map((p) => (
+            <button key={p.id} className="row tight" onClick={() => navigate(`/t/${trip.id}/schedule?open=${p.id}`)}>
+              <Glyph icon={PLAN_LABEL[p.type].icon} color={PLAN_LABEL[p.type].color} size="sm" />
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div className="label ellipsis">{p.title}</div>
+                <div className="sub">{p.date ? fmtDateShort(p.date) : '日付未定'}{p.startTime ? ` ${p.startTime}` : ''}{p.partySize ? ` · ${p.partySize}名` : ''}{p.bookingRef ? ` · 予約番号 ${p.bookingRef}` : ''}</div>
+              </div>
+              {p.booked ? <span className="badge ok">予約済み</span> : <span className="badge warn">未予約</span>}
+            </button>
+          ))}
+        </div>
+      )}
+
       <p className="list-footer" style={{ marginTop: 12 }}>この端末のタイムゾーン: {deviceTimeZone()}（{offsetLabel(deviceTimeZone())}）。フライト時刻はすべて現地時刻で入力します。</p>
 
       {!readOnly && (

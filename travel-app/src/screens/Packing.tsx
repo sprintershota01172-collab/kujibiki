@@ -1,3 +1,4 @@
+import { fmtMoney } from '../lib/labels';
 import { useMemo, useState } from 'react';
 import { addDays, diffDays, fmtDateShort, isValidDate, todayIn } from '../lib/dates';
 import { db } from '../lib/db';
@@ -166,6 +167,7 @@ function TaskList() {
               <div className="grow">
                 <div className="label" style={t.done ? { textDecoration: 'line-through', textDecorationColor: 'var(--text3)', color: 'var(--text3)' } : undefined}>{t.title}</div>
                 {t.due && <div className="sub" style={overdue ? { color: 'var(--danger)' } : undefined}>{fmtDateShort(t.due)}まで{overdue ? '（期限切れ）' : isValidDate(t.due) ? `（あと${diffDays(today, t.due)}日）` : ''}</div>}
+                {t.src && <div className="sub">資料から登録{t.src.unverified.length ? ' · 要確認' : ''}</div>}
               </div>
               {!readOnly && (
                 <button className="icon-btn" style={{ color: 'var(--text3)' }} aria-label={`${t.title}を削除`} onClick={async () => { await removeRecord('tasks', t.id); toast.show('削除しました', { action: { label: '元に戻す', run: () => void restoreRecord('tasks', t.id) } }); }}>
@@ -180,12 +182,72 @@ function TaskList() {
   );
 }
 
+function SouvenirList() {
+  const { trip, readOnly } = useTripCtx();
+  const toast = useToast();
+  const all = useTripRows('packing', trip.id) ?? [];
+  const list = all.filter((i) => i.list === 'souvenir').sort((a, b) => Number(a.checked) - Number(b.checked) || a.order - b.order);
+  const [name, setName] = useState('');
+  const [forWhom, setForWhom] = useState('');
+  const [price, setPrice] = useState('');
+  const total = list.reduce((s, i) => s + (i.price ?? 0), 0);
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = clean(name);
+    if (!n) return;
+    const p = Number(price.replace(/[,\s]/g, ''));
+    try {
+      await createRecord('packing', { tripId: trip.id, name: n, category: 'other', checked: false, assignee: null, qty: 1, order: Date.now(), list: 'souvenir', forWhom: clean(forWhom, 60), price: price.trim() && Number.isFinite(p) && p >= 0 ? p : null });
+      setName('');
+      setForWhom('');
+      setPrice('');
+    } catch (err) {
+      toast.show(errorText(err), { kind: 'error' });
+    }
+  };
+  return (
+    <>
+      {!readOnly && (
+        <form className="card form" onSubmit={add}>
+          <input className="input" placeholder="お土産を追加（例: パイナップルケーキ）" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} aria-label="お土産" />
+          <div className="hstack">
+            <input className="input" style={{ flex: 1, minWidth: 0 }} placeholder="渡す相手" value={forWhom} maxLength={60} onChange={(e) => setForWhom(e.target.value)} aria-label="渡す相手" />
+            <input className="input" style={{ width: 110 }} inputMode="decimal" placeholder={`予算 ${trip.localCurrency}`} value={price} onChange={(e) => setPrice(e.target.value)} aria-label="予算" />
+            <button className="btn small" type="submit" disabled={!name.trim()} style={{ minHeight: 44 }}>追加</button>
+          </div>
+        </form>
+      )}
+      {list.length > 0 && <p className="caption" style={{ margin: '10px 0 0' }}>購入済み {list.filter((i) => i.checked).length}/{list.length}{total > 0 ? ` · 予算合計 ${fmtMoney(total, trip.localCurrency)}` : ''}</p>}
+      <div className="list" style={{ marginTop: 8 }}>
+        {list.length === 0 && <div className="row muted"><Icon name="gift" size={18} />お土産リストは空です</div>}
+        {list.map((i) => (
+          <div key={i.id} className="row tight">
+            <button aria-label={`${i.name}を${i.checked ? '未購入' : '購入済み'}にする`} aria-pressed={i.checked} disabled={readOnly} onClick={() => void updateRecord('packing', i.id, { checked: !i.checked })} style={{ minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', marginLeft: -8 }}>
+              <Check on={i.checked} />
+            </button>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div className="label ellipsis" style={i.checked ? { textDecoration: 'line-through', textDecorationColor: 'var(--text3)', color: 'var(--text3)' } : undefined}>{i.name}</div>
+              {(i.forWhom || i.price !== null && i.price !== undefined) && <div className="sub">{[i.forWhom ? `${i.forWhom}へ` : '', i.price != null ? fmtMoney(i.price, trip.localCurrency) : ''].filter(Boolean).join(' · ')}</div>}
+            </div>
+            {!readOnly && (
+              <button className="icon-btn" style={{ color: 'var(--text3)' }} aria-label={`${i.name}を削除`} onClick={async () => { await removeRecord('packing', i.id); toast.show('削除しました', { action: { label: '元に戻す', run: () => void restoreRecord('packing', i.id) } }); }}>
+                <Icon name="trash" size={18} />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export default function Packing() {
   const { trip, readOnly } = useTripCtx();
   const { query } = useRoute();
   const toast = useToast();
-  const items = useTripRows('packing', trip.id) ?? [];
-  const [tab, setTab] = useState<'items' | 'tasks'>(query.get('tab') === 'tasks' ? 'tasks' : 'items');
+  const items = (useTripRows('packing', trip.id) ?? []).filter((i) => i.list !== 'souvenir');
+  const qt = query.get('tab');
+  const [tab, setTab] = useState<'items' | 'tasks' | 'souvenir'>(qt === 'tasks' || qt === 'souvenir' ? qt : 'items');
   const [who, setWho] = useState<string>('all');
   const [hideDone, setHideDone] = useState(false);
   const [name, setName] = useState('');
@@ -214,10 +276,12 @@ export default function Packing() {
   return (
     <div className="screen">
       <TripHeader title="持ち物・準備" right={<SyncBadge />} />
-      <Segmented value={tab} onChange={setTab} options={[{ value: 'items', label: `持ち物 ${items.length ? `${done}/${items.length}` : ''}` }, { value: 'tasks', label: 'やること' }]} label="表示" />
+      <Segmented value={tab} onChange={setTab} options={[{ value: 'items', label: `持ち物 ${items.length ? `${done}/${items.length}` : ''}` }, { value: 'tasks', label: 'やること' }, { value: 'souvenir', label: 'お土産' }]} label="表示" />
       <div style={{ height: 12 }} />
       {tab === 'tasks' ? (
         <TaskList />
+      ) : tab === 'souvenir' ? (
+        <SouvenirList />
       ) : (
         <>
           {items.length > 0 && (
