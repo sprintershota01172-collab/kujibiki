@@ -1,8 +1,8 @@
 {
-  "name": "tabiori",
+  "name": "tabi",
   "private": true,
   "version": "1.0.0",
-  "description": "たびおり — iPhoneファーストの旅行計画・旅行管理PWA",
+  "description": "タビ — iPhoneファーストの旅行計画・旅行管理PWA",
   "type": "module",
   "scripts": {
     "dev": "vite",

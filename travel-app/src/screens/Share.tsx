@@ -102,7 +102,7 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
     const text = `「${trip.name}」の旅行プランに招待します。リンクを開いて参加してください（14日間有効）`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'たびおり 旅行への招待', text, url: link });
+        await navigator.share({ title: 'タビ 旅行への招待', text, url: link });
         return;
       } catch {
         /* キャンセル */
@@ -328,7 +328,7 @@ export default function Share() {
             try {
               const blob = await exportTrip(trip.id);
               const safe = trip.name.replace(/[\\/:*?"<>|]/g, '_').slice(0, 40) || 'trip';
-              const r = await shareOrDownload(blob, `${safe}.tabiori.json`);
+              const r = await shareOrDownload(blob, `${safe}.tabi.json`);
               if (r !== 'cancelled') toast.show('書き出しました');
             } catch (e) {
               toast.show(errorText(e), { kind: 'error' });

@@ -55,7 +55,7 @@ export default function Notifications() {
   const test = async () => {
     try {
       const reg = await navigator.serviceWorker?.getRegistration();
-      const opts = { body: 'たびおりからの通知はこのように表示されます', icon: 'icons/icon-192.png' };
+      const opts = { body: 'タビからの通知はこのように表示されます', icon: 'icons/icon-192.png' };
       if (reg) await reg.showNotification('🔔 テスト通知', opts);
       else new Notification('🔔 テスト通知', opts);
     } catch (e) {

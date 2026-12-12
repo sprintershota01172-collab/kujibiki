@@ -172,7 +172,7 @@ function fold(line: string): string {
  */
 export function buildIcs(trip: Trip, reminders: Reminder[]): string {
   const now = icsDate(Date.now());
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tabiori//Travel//JA', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsEscape(trip.name)}`];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tabi//Travel//JA', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsEscape(trip.name)}`];
   for (const r of reminders) {
     const start = r.eventStart ?? r.at;
     const end = r.eventEnd ?? start + 15 * 60000;

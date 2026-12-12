@@ -51,17 +51,10 @@ export function Glyph({ icon, color, size, solid, className = '', label }: { ico
 }
 
 /** セクション見出し（右に「すべて」などの操作） */
-export function SectionTitle({ children, action, onAction, id, en }: { children: ReactNode; action?: string; onAction?: () => void; id?: string; en?: string }) {
+export function SectionTitle({ children, action, onAction, id }: { children: ReactNode; action?: string; onAction?: () => void; id?: string }) {
   return (
-    <div className={`section-title${en ? ' has-en' : ''}`} id={id}>
-      {en ? (
-        <span>
-          <em className="eyebrow">{en}</em>
-          <span>{children}</span>
-        </span>
-      ) : (
-        <span>{children}</span>
-      )}
+    <div className="section-title" id={id}>
+      <span>{children}</span>
       {action && onAction && <button onClick={onAction}>{action}</button>}
     </div>
   );
