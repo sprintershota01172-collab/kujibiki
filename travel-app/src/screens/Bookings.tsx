@@ -405,7 +405,7 @@ export default function Bookings() {
       {!readOnly && (
         <button className="import-cta" onClick={() => navigate(`/t/${trip.id}/import`)}>
           <Icon name="upload" />
-          <span className="grow"><b>資料を読み込む</b><small>予約確認書のPDF・画像から自動登録</small></span>
+          <span className="grow"><b>資料から読み込む</b><small>PDF・画像から自動登録</small></span>
           <span className="chev"><Icon name="chev" /></span>
         </button>
       )}
