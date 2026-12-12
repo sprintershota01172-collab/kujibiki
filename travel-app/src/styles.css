@@ -76,7 +76,7 @@
   --fs-label: 11px;
 
   --gutter: 16px;
-  --gap-section: 20px;
+  --gap-section: 16px;
   --shadow: none;
   --shadow-raise: none;
   --shadow-pop: 0 1px 2px rgba(29, 43, 69, 0.06), 0 12px 32px rgba(29, 43, 69, 0.14);
@@ -507,8 +507,8 @@ input[type='file'].input { padding: 9px; font-size: 14px; }
    大判ビジュアル（写真 / 写真が無いときは旅の色の無地）
    ========================================================= */
 .hero { position: relative; margin: 0 calc(var(--gutter) * -1); overflow: hidden; color: #fff; background: var(--navy); isolation: isolate; }
-.hero-home { height: calc(196px + var(--safe-t)); }
-.hero-trip { height: calc(164px + var(--safe-t)); }
+.hero-home { height: calc(160px + var(--safe-t)); }
+.hero-trip { height: calc(140px + var(--safe-t)); }
 /* 写真がないときは無地の空白を作らず、上のバーと文字の分だけの高さにする */
 .hero-home.no-photo, .hero-trip.no-photo { height: auto; }
 .hero.no-photo .hero-body { position: relative; padding-top: calc(var(--nav-h) + var(--safe-t) + 6px); padding-bottom: 16px; animation: none; }
@@ -578,7 +578,7 @@ button.brief-block:active { opacity: 0.6; }
 .intro-steps small { display: block; font-size: var(--fs-sub); color: var(--text2); line-height: 1.55; margin-top: 1px; }
 
 /* 宿泊の 1 行表示（ホーム・概要） */
-.stay-line { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 0; min-height: 52px; }
+.stay-line { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 7px 0; min-height: 48px; }
 .stay-line:active { opacity: 0.55; }
 .stay-line .glyph { color: var(--gold); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 70%, transparent); }
 .stay-line .nm { display: block; font-size: var(--fs-body); font-weight: 500; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -590,7 +590,7 @@ button.brief-block:active { opacity: 0.6; }
 .ed-head { display: flex; align-items: baseline; gap: 8px; margin: var(--gap-section) 0 4px; font-size: var(--fs-head); font-weight: 500; }
 .ed-head small { font-size: var(--fs-cap); color: var(--text3); font-weight: 400; }
 .trip-lines { border-top: 1px solid var(--line); }
-.trip-line { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 0; min-height: 60px; border-bottom: 1px solid var(--line); transition: opacity 0.15s; }
+.trip-line { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 7px 0; min-height: 52px; border-bottom: 1px solid var(--line); transition: opacity 0.15s; }
 .trip-line:active { opacity: 0.55; }
 .tl-date { text-align: center; line-height: 1.1; }
 .tl-date small { display: block; font-size: var(--fs-label); color: var(--text3); font-weight: 500; white-space: nowrap; }
@@ -606,16 +606,15 @@ button.brief-block:active { opacity: 0.6; }
    旅行の概要
    ========================================================= */
 /* 状況（現地時間・天気・予算・準備）: 4 マス */
-.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
-.fact { display: flex; flex-direction: column; min-width: 0; padding: 9px 12px 10px; text-align: left; position: relative; }
-.fact:nth-child(even) { box-shadow: inset 1px 0 0 var(--line); }
-.fact:nth-child(n + 3) { border-top: 1px solid var(--line); }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.fact { display: flex; flex-direction: column; min-width: 0; padding: 7px 8px 8px; text-align: left; position: relative; }
+.fact + .fact { box-shadow: inset 1px 0 0 var(--line); }
 button.fact:active { background: var(--fill2); }
 .fact .k { font-size: var(--fs-label); color: var(--text2); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fact .v { display: flex; align-items: center; gap: 5px; font-size: 18px; font-weight: 500; line-height: 1.3; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.fact .v svg { width: 18px; height: 18px; flex: none; color: var(--text2); stroke-width: 1.6; }
+.fact .v { display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 500; line-height: 1.3; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.fact .v svg { width: 16px; height: 16px; flex: none; color: var(--text2); stroke-width: 1.6; }
 .fact .s { font-size: var(--fs-label); color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fact .progress { margin-top: 6px; }
+.fact .progress { margin-top: 5px; }
 @media (min-width: 560px) {
   .facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fact + .fact { box-shadow: inset 1px 0 0 var(--line); }
@@ -1182,3 +1181,29 @@ input.check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .warn-line { display: flex; align-items: center; gap: 6px; width: 100%; color: var(--warn); font-size: var(--fs-sub); padding: 10px 0 0; text-align: left; min-height: 36px; }
 .assist-intro { padding: 4px 0 2px; }
 .bubble-note { display: block; font-size: var(--fs-label); color: var(--text3); margin-top: 4px; }
+
+/* ---- 1画面に収める配置（スクロールを減らす） ---- */
+.flight-line .glyph { color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+.flight-line .nm { font-variant-numeric: tabular-nums; }
+.flight-line .nm .tm { color: var(--text2); font-weight: 400; }
+.flight-line .nm .arrow { color: var(--text3); margin: 0 6px; font-weight: 400; }
+.flight-line .nm sup { font-size: var(--fs-label); color: var(--warn); margin-left: 1px; }
+.flight-line .dt .warn { color: var(--warn); }
+.mini-itin li.more button, .action-list .more { color: var(--accent); font-size: var(--fs-cap); font-weight: 500; min-height: 32px; padding: 0; }
+.action-list .more { padding-left: 18px; }
+.ed-toggle { width: 100%; text-align: left; color: var(--text); min-height: 40px; }
+.ed-toggle .chev { color: var(--text3); display: grid; transition: transform 0.2s var(--ease); margin-left: auto; }
+.ed-toggle .chev.open { transform: rotate(90deg); }
+.import-link { margin-top: 10px; padding-left: 0; }
+.title-actions { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.empty-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.empty-actions .now-card { margin-top: 0; }
+.pinned-docs { margin-top: 6px; }
+.tl-empty { display: block; padding: 4px 0 4px 66px; }
+.wx > div { padding: 4px 2px; gap: 2px; width: 74px; }
+.wx .wx-t { display: inline-flex; align-items: center; gap: 3px; }
+.wx .wx-t svg { width: 16px; height: 16px; }
+.wx .wx-d small { display: inline; margin-left: 1px; }
+.list-header.fold { width: 100%; text-align: left; min-height: 40px; margin: 4px 0 0; border-bottom: 1px solid var(--line); }
+.list-header.fold .chev { display: grid; color: var(--text3); margin-left: 6px; transition: transform 0.2s var(--ease); }
+.list-header.fold .chev.open { transform: rotate(90deg); }

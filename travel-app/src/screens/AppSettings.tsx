@@ -185,7 +185,7 @@ function DataSection() {
           </div>
         </div>
       </div>
-      <p className="list-footer">データはまずこの端末（IndexedDB）に自動保存され、オフラインでも使えます。共有中の旅行はクラウドにも保存されます。</p>
+      <p className="list-footer">データはこの端末に自動保存され、オフラインでも使えます（共有中の旅行はクラウドにも保存）。</p>
       <input
         ref={input}
         type="file"
@@ -272,7 +272,7 @@ export default function AppSettings() {
         <label className="row" htmlFor="auto-photos">
           <div className="grow">
             <div className="label">目的地・スポットの写真を表示</div>
-            <div className="sub">Wikipedia（Wikimedia Commons）の自由ライセンス写真を、記事名と位置が一致した場合のみ表示します。写真が見つからないときは表示しません。オンにすると目的地名と座標が Wikipedia に送信されます。</div>
+            <div className="sub">記事名と位置が一致した Wikipedia の自由ライセンス写真だけを表示します。オンの間は目的地名と座標が Wikipedia に送信されます。</div>
           </div>
           <span className="toggle">
             <input

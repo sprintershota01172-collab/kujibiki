@@ -9,7 +9,7 @@ import type { Flight, Hotel, Plan, Trip } from '../lib/types';
 import { useNow } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 import { navigate } from '../ui/router';
-import { BrandMark, flightLabel, FlightTicket, Hero, HeroCount, mdw, StayLine, tripDatesLine, useTripPhoto } from '../ui/visual';
+import { BrandMark, flightLabel, FlightLine, Hero, HeroCount, mdw, StayLine, tripDatesLine, useTripPhoto } from '../ui/visual';
 import { TripForm } from './TripForm';
 
 interface TripData {
@@ -81,7 +81,7 @@ function Feature({ d, now }: { d: TripData; now: number }) {
       </Hero>
 
       <div className="brief">
-        {flight && <FlightTicket f={flight} label={flightLabel(flightIdx, flights.length)} compact onOpen={() => navigate(`/t/${trip.id}/bookings`)} />}
+        {flight && <FlightLine f={flight} label={flightLabel(flightIdx, flights.length)} onOpen={() => navigate(`/t/${trip.id}/bookings`)} />}
         {hotel && <StayLine h={hotel} onOpen={() => navigate(`/t/${trip.id}/bookings`)} />}
         {focusDate && p.phase !== 'past' && (
           <section className="brief-block" aria-label={ongoing ? '今日の予定' : '初日の予定'}>
@@ -95,13 +95,17 @@ function Feature({ d, now }: { d: TripData; now: number }) {
               </p>
             ) : (
               <ol className="mini-itin">
-                {upcomingItems.slice(0, 4).map((it) => (
+                {upcomingItems.slice(0, 3).map((it) => (
                   <li key={it.key} className={it.kind !== 'plan' ? 'booking' : undefined}>
                     <span className="t">{it.time || '—'}</span>
                     <span className="ellipsis">{it.kind === 'checkin' || it.kind === 'checkout' ? `${it.title} · ${it.sub}` : it.title}</span>
                   </li>
                 ))}
-                {upcomingItems.length > 4 && <li className="more">ほか {upcomingItems.length - 4} 件</li>}
+                {upcomingItems.length > 3 && (
+                  <li className="more">
+                    <button onClick={() => navigate(`/t/${trip.id}/schedule?date=${focusDate}`)}>ほか {upcomingItems.length - 3} 件</button>
+                  </li>
+                )}
               </ol>
             )}
           </section>
@@ -112,13 +116,18 @@ function Feature({ d, now }: { d: TripData; now: number }) {
               <h3 className="warn">要対応 {d.toBook.length}件</h3>
             </div>
             <div className="action-list">
-              {d.toBook.slice(0, 3).map((t, i) => (
+              {d.toBook.slice(0, 2).map((t, i) => (
                 <button key={i} onClick={() => navigate(t.go)}>
                   <span className="dot-status warn" />
                   <span className="grow ellipsis">{t.text}</span>
                   <Icon name="chev" size={14} />
                 </button>
               ))}
+              {d.toBook.length > 2 && (
+                <button className="more" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
+                  ほか {d.toBook.length - 2} 件
+                </button>
+              )}
             </div>
           </section>
         )}
@@ -194,6 +203,7 @@ function Brand({ onSettings }: { onSettings: () => void }) {
 export function Home() {
   const data = useLiveQuery(loadTrips, []);
   const [creating, setCreating] = useState(false);
+  const [showPast, setShowPast] = useState(false);
   const pending = useLiveQuery(() => db.trips.count(), []);
   const now = useNow(60000);
 
@@ -270,17 +280,18 @@ export function Home() {
             )}
             {pastRest.length > 0 && (
               <section aria-labelledby="h-past">
-                <h2 className="ed-head" id="h-past">
+                <button className="ed-head ed-toggle" id="h-past" aria-expanded={showPast} onClick={() => setShowPast((v) => !v)}>
                   これまでの旅<small>{pastRest.length}</small>
-                </h2>
-                <div className="trip-lines">{pastRest.map(({ d }) => <TripLine key={d.trip.id} d={d} now={now} />)}</div>
+                  <span className={`chev${showPast ? ' open' : ''}`} aria-hidden="true">
+                    <Icon name="chev" size={14} />
+                  </span>
+                </button>
+                {showPast && <div className="trip-lines">{pastRest.map(({ d }) => <TripLine key={d.trip.id} d={d} now={now} />)}</div>}
               </section>
             )}
           </div>
-          <button className="import-cta" style={{ marginTop: 20 }} onClick={() => navigate('/import')}>
-            <Icon name="upload" />
-            <span className="grow"><b>資料から旅行をつくる</b><small>PDF・画像から新しい旅行に一括登録</small></span>
-            <span className="chev"><Icon name="chev" /></span>
+          <button className="link-btn import-link" onClick={() => navigate('/import')}>
+            <Icon name="upload" /> 資料から旅行をつくる
           </button>
         </>
       )}

@@ -26,6 +26,7 @@ export default function Notifications() {
   const toast = useToast();
   const [prefs, setPrefs] = useState<NotifyPrefs | null>(null);
   const [system, setSystem] = useState(true);
+  const [showAll, setShowAll] = useState(false);
   const [perm, setPerm] = useState<NotificationPermission | 'unsupported'>(notificationSupported() ? Notification.permission : 'unsupported');
   const [list, setList] = useState<Reminder[]>([]);
 
@@ -80,8 +81,8 @@ export default function Notifications() {
 
       <div className="section-title" style={{ marginTop: 8 }}>確実に通知を受け取る</div>
       <div className="card">
-        <p style={{ margin: '0 0 12px', lineHeight: 1.6, fontSize: 14 }}>
-          フライト・チェックイン・予定のリマインダーをカレンダーに登録すると、アプリを閉じていても<b>iPhoneのカレンダーが通知</b>します。予定を変更したら、もう一度書き出してください。
+        <p style={{ margin: '0 0 10px', lineHeight: 1.55, fontSize: 14 }}>
+          カレンダーに登録すると、アプリを閉じていても<b>iPhoneのカレンダーが通知</b>します（予定を変えたら再度書き出し）。
         </p>
         <button className="btn" onClick={exportIcs}>
           <Icon name="calendar" /> カレンダーに追加（.ics）
@@ -115,7 +116,7 @@ export default function Notifications() {
           </>
         )}
       </div>
-      <p className="list-footer">Webアプリはサーバーからのプッシュなしでは、完全に閉じている間に通知できません。閉じている間の通知はカレンダー連携をご利用ください。起動時には見逃した通知（12時間以内）をお知らせします。</p>
+      <p className="list-footer">アプリを完全に閉じている間はカレンダー連携で通知されます。起動時に見逃した通知（12時間以内）もお知らせします。</p>
 
       <div className="section-title">通知の種類</div>
       <div className="list">
@@ -143,7 +144,7 @@ export default function Notifications() {
         <div className="card"><Empty icon="bell" title="予定されている通知はありません" text="フライト・ホテル・時刻つきの予定を登録すると表示されます。" /></div>
       ) : (
         <div className="list">
-          {upcoming.slice(0, 50).map((r) => (
+          {upcoming.slice(0, showAll ? 50 : 3).map((r) => (
             <div key={r.id} className="row">
               <Glyph icon={ICON[r.type][0]} color={ICON[r.type][1]} />
               <div className="grow">
@@ -152,6 +153,11 @@ export default function Notifications() {
               </div>
             </div>
           ))}
+          {!showAll && upcoming.length > 3 && (
+            <button className="row" onClick={() => setShowAll(true)}>
+              <span className="label" style={{ color: 'var(--accent)' }}>すべて表示（ほか{upcoming.length - 3}件）</span>
+            </button>
+          )}
         </div>
       )}
     </div>
