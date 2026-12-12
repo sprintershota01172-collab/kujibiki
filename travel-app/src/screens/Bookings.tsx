@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { findAirport, searchAirports } from '../lib/airports';
 import { addDays, deviceTimeZone, fmtDateShort, fmtDuration, isValidDate, listTimeZones, offsetLabel, diffDays } from '../lib/dates';
 import { blankFlight, blankHotel } from '../lib/defaults';
-import { placeUrl, safeUrl, telUrl } from '../lib/geo';
+import { isLatLng, placeUrl, safeUrl, telUrl } from '../lib/geo';
 import { fmtMoney, PLAN_LABEL } from '../lib/labels';
 import { syncLinkedExpense } from '../lib/linkedExpense';
 import { createRecord, removeRecord, restoreRecord, updateRecord } from '../lib/repo';
@@ -13,7 +13,7 @@ import { AttachmentField } from '../ui/attachments';
 import { AmountInput, CurrencySelect, Field } from '../ui/form';
 import { useTripRows } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
-import { PlaceField } from '../ui/PlaceField';
+import { NameSuggestions, PlaceField } from '../ui/PlaceField';
 import { navigate } from '../ui/router';
 import { Sheet } from '../ui/Sheet';
 import { errorText, useToast } from '../ui/toast';
@@ -235,6 +235,8 @@ function HotelForm({ hotel, onClose }: { hotel?: Hotel; onClose: () => void }) {
   const [price, setPrice] = useState(hotel?.price != null ? String(hotel.price) : '');
   const [errors, setErrors] = useState<Errors>({});
   const [dirty, setDirty] = useState(false);
+  const [nameFocus, setNameFocus] = useState(false);
+  const [nameTyped, setNameTyped] = useState(false);
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => {
     setD((x) => ({ ...x, [k]: v }));
     setDirty(true);
@@ -266,9 +268,15 @@ function HotelForm({ hotel, onClose }: { hotel?: Hotel; onClose: () => void }) {
     <Sheet title={hotel ? 'ホテル' : 'ホテルを追加'} onClose={onClose} full dirty={dirty} action={!readOnly && <button className="text-btn bold" onClick={save}>保存</button>}>
       <fieldset disabled={readOnly} className="form" style={{ border: 0, padding: 0, margin: 0 }}>
         <Field label="ホテル名" error={errors.name} htmlFor="hf-name">
-          <input id="hf-name" className={`input${errors.name ? ' invalid' : ''}`} value={d.name} maxLength={120} onChange={(e) => set('name', e.target.value)} />
+          <input id="hf-name" className={`input${errors.name ? ' invalid' : ''}`} value={d.name} maxLength={120} placeholder="例: ハレクラニ" autoComplete="off" onFocus={() => setNameFocus(true)} onBlur={() => setNameFocus(false)} onChange={(e) => { set('name', e.target.value); setNameTyped(true); }} />
+          <NameSuggestions
+            term={d.name}
+            active={nameFocus && nameTyped && !d.address.trim() && !isLatLng(d.lat, d.lng)}
+            near={trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null}
+            onPick={(p) => { setD((x) => ({ ...x, address: p.address, lat: p.lat, lng: p.lng })); setDirty(true); setNameTyped(false); }}
+          />
         </Field>
-        <PlaceField value={{ address: d.address, lat: d.lat, lng: d.lng }} title={d.name} near={trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null} onChange={(v) => { setD((x) => ({ ...x, ...v })); setDirty(true); }} />
+        <PlaceField value={{ address: d.address, lat: d.lat, lng: d.lng }} title={d.name} near={trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null} onChange={(v) => { setD((x) => ({ ...x, ...v })); setDirty(true); }} onPicked={(p) => { if (!d.name.trim()) set('name', p.name); }} />
         <div className="row2">
           <Field label="チェックイン" error={errors.checkInDate} htmlFor="hf-cid">
             <input id="hf-cid" type="date" className="input" value={d.checkInDate} onChange={(e) => { const v = e.target.value; setD((x) => ({ ...x, checkInDate: v, checkOutDate: !x.checkOutDate || x.checkOutDate <= v ? addDays(v, 1) : x.checkOutDate })); setDirty(true); }} />

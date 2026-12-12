@@ -45,23 +45,29 @@ function TripFeature({ s }: { s: TripSummary }) {
   const pct = trip.budget > 0 ? Math.min(100, (spent / trip.budget) * 100) : 0;
   const over = trip.budget > 0 && spent > trip.budget;
   return (
-    <button className="trip-feature" onClick={() => navigate(`/t/${trip.id}`)} aria-label={`${trip.name}を開く`}>
-      <div className="cover" style={coverStyle(trip, photo.url)}>
-        <span className={`tag${p.phase === 'ongoing' ? ' live' : ''}`}>{phaseLabel(p)}</span>
-        {trip._shared === 1 && (
-          <span className="tag right">
-            <Icon name="users" size={13} /> 共有中
-          </span>
-        )}
-      </div>
+    <button className={`trip-feature${photo.url ? ' has-photo' : ''}`} onClick={() => navigate(`/t/${trip.id}`)} aria-label={`${trip.name}を開く`}>
+      {photo.url && <div className="cover" style={coverStyle(trip, photo.url)} />}
       <div className="body">
-        <h3 className="ellipsis">{trip.name}</h3>
-        <div className="meta">
-          <Icon name="pin" />
-          <span className="ellipsis">
-            {trip.destination || '目的地未設定'} · {fmtRangeCompact(trip.startDate, trip.endDate)}
-            {p.days > 0 && ` · ${p.nights > 0 ? `${p.nights}泊${p.days}日` : '日帰り'}`}
-          </span>
+        <div className="tf-head">
+          {!photo.url && <span className="cover-thumb" style={coverStyle(trip, null)} aria-hidden="true" />}
+          <div className="grow">
+            <div className="tf-tags">
+              <span className={`tf-phase${p.phase === 'ongoing' ? ' live' : ''}`}>{phaseLabel(p)}</span>
+              {trip._shared === 1 && (
+                <span className="tf-shared">
+                  <Icon name="users" size={12} /> 共有中
+                </span>
+              )}
+            </div>
+            <h3 className="ellipsis">{trip.name}</h3>
+            <div className="meta">
+              <span className="ellipsis">
+                {trip.destination || '目的地未設定'} · {fmtRangeCompact(trip.startDate, trip.endDate)}
+                {p.days > 0 && ` · ${p.nights > 0 ? `${p.nights}泊${p.days}日` : '日帰り'}`}
+              </span>
+            </div>
+          </div>
+          <span className="chev" aria-hidden="true"><Icon name="chev" size={16} /></span>
         </div>
         <div className="facts">
           <div>
@@ -158,7 +164,7 @@ export function Home() {
       {data === undefined && pending !== 0 ? (
         <div className="skeleton" style={{ height: 228 }} />
       ) : list.length === 0 ? (
-        <div className="card">
+        <div className="home-empty">
           <Empty icon="suitcase" title="最初の旅行をつくりましょう" text="日程・予約・予算・持ち物を、ひとつの旅行にまとめて管理できます。">
             <button className="btn" onClick={() => setCreating(true)}>
               <Icon name="plus" /> 旅行を作成

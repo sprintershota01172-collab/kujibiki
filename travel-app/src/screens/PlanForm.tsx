@@ -11,7 +11,8 @@ import { clean, parseAmount, validateMoney, validateTimes, validateUrl, type Err
 import { AttachmentField } from '../ui/attachments';
 import { AmountInput, CurrencySelect, Field, ToggleRow } from '../ui/form';
 import { Icon } from '../ui/Icon';
-import { PlaceField } from '../ui/PlaceField';
+import { NameSuggestions, PlaceField } from '../ui/PlaceField';
+import { isLatLng } from '../lib/geo';
 import { Sheet } from '../ui/Sheet';
 import { errorText, useToast } from '../ui/toast';
 import { useTripCtx } from './TripShell';
@@ -32,6 +33,8 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
   const [errors, setErrors] = useState<Errors>({});
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [nameFocus, setNameFocus] = useState(false);
+  const [nameTyped, setNameTyped] = useState(false);
 
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => {
     setD((x) => ({ ...x, [k]: v }));
@@ -168,7 +171,13 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
             </div>
           )}
           <Field label="予定名" error={errors.title} htmlFor="pf-title">
-            <input id="pf-title" className={`input${errors.title ? ' invalid' : ''}`} value={d.title} maxLength={120} placeholder="例: ダイヤモンドヘッド登山" onChange={(e) => set('title', e.target.value)} />
+            <input id="pf-title" className={`input${errors.title ? ' invalid' : ''}`} value={d.title} maxLength={120} placeholder="例: ダイヤモンドヘッド登山・ハレクラニ" autoComplete="off" onFocus={() => setNameFocus(true)} onBlur={() => setNameFocus(false)} onChange={(e) => { set('title', e.target.value); setNameTyped(true); }} />
+            <NameSuggestions
+              term={d.title}
+              active={nameFocus && nameTyped && !d.address.trim() && !isLatLng(d.lat, d.lng)}
+              near={trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null}
+              onPick={(p) => { setD((x) => ({ ...x, address: p.address, lat: p.lat, lng: p.lng })); setDirty(true); setNameTyped(false); }}
+            />
           </Field>
           <Field label="日付" htmlFor="pf-date">
             <select id="pf-date" className="select" value={d.date} onChange={(e) => set('date', e.target.value)}>
@@ -191,7 +200,7 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
               <input id="pf-dur" className="input" inputMode="numeric" value={duration} placeholder={spanText ? '自動' : '60'} onChange={(e) => { setDuration(e.target.value); setDirty(true); }} />
             </Field>
           </div>
-          <PlaceField value={{ address: d.address, lat: d.lat, lng: d.lng }} title={d.title} near={trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null} onChange={(v) => { setD((x) => ({ ...x, ...v })); setDirty(true); }} />
+          <PlaceField value={{ address: d.address, lat: d.lat, lng: d.lng }} title={d.title} near={trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null} onChange={(v) => { setD((x) => ({ ...x, ...v })); setDirty(true); }} onPicked={(p) => { if (!d.title.trim()) set('title', p.name); }} />
           <Field label="メモ" htmlFor="pf-memo">
             <textarea id="pf-memo" className="textarea" value={d.memo} maxLength={4000} onChange={(e) => set('memo', e.target.value)} placeholder="持ち物、待ち合わせ場所など" />
           </Field>

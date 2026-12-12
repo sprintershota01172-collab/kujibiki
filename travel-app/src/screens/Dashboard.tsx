@@ -183,10 +183,67 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
         </div>
       </section>
 
+      <section className="kpis" aria-label="旅行の数字">
+        <button className="stat tap" onClick={() => navigate(`/t/${trip.id}/budget`)}>
+          <div className="k"><Icon name="wallet" />{trip.budget > 0 ? '残り予算' : '支出合計'}</div>
+          <div className="v" style={{ color: trip.budget > 0 && s.remaining < 0 ? 'var(--danger)' : undefined }}>
+            {fmtMoney(trip.budget > 0 ? s.remaining : spent, trip.homeCurrency)}
+          </div>
+          <div className="s">{trip.budget > 0 ? `予算 ${fmtMoney(trip.budget, trip.homeCurrency)}` : `確定 ${fmtMoney(s.confirmed, trip.homeCurrency)}`}</div>
+          {trip.budget > 0 && (
+            <div className={`progress${s.remaining < 0 ? ' over' : ''}`}>
+              <span style={{ width: `${Math.min(100, (spent / trip.budget) * 100)}%` }} />
+            </div>
+          )}
+        </button>
+        <button className="stat tap" onClick={() => navigate(`/t/${trip.id}/packing`)}>
+          <div className="k"><Icon name="checklist" />準備</div>
+          <div className="v">{packing.length ? `${Math.round((packDone / packing.length) * 100)}%` : '—'}</div>
+          <div className="s">{packing.length ? (packLeft ? `持ち物 残り${packLeft}件` : '持ち物 完了') : 'リスト未作成'}</div>
+          {packing.length > 0 && (
+            <div className="progress ok">
+              <span style={{ width: `${(packDone / packing.length) * 100}%` }} />
+            </div>
+          )}
+        </button>
+        <button className="stat tap" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
+          <div className="k"><Icon name="plane" />次のフライト</div>
+          {nextFlight ? (
+            <>
+              <div className="v">{nextFlight.f.depTime || '--:--'}<span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text2)', marginLeft: 6 }}>{fmtDateShort(nextFlight.f.depDate)}</span></div>
+              <div className="s">
+                {[nextFlight.f.airline, nextFlight.f.flightNo].filter(Boolean).join(' ') || 'フライト'} · {nextFlight.f.fromCode || nextFlight.f.fromName}→{nextFlight.f.toCode || nextFlight.f.toName}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="v faint">—</div>
+              <div className="s">{flights.length ? '予定されたフライトなし' : '未登録'}</div>
+            </>
+          )}
+        </button>
+        <button className="stat tap" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
+          <div className="k"><Icon name="bed" />{tonightHotel && ongoing ? '今夜の宿' : 'ホテル'}</div>
+          {hotel ? (
+            <>
+              <div className="v" style={{ fontSize: 15, marginTop: 6 }}>{hotel.name}</div>
+              <div className="s">
+                IN {fmtDateShort(hotel.checkInDate)} {hotel.checkInTime}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="v faint">—</div>
+              <div className="s">未登録</div>
+            </>
+          )}
+        </button>
+      </section>
+
       <div className="dash-grid">
         <div>
           {focus && (
-            <section className="card now-card" style={{ marginTop: 12 }} aria-label={current ? '現在の予定' : '次の予定'}>
+            <section className="now-card" aria-label={current ? '現在の予定' : '次の予定'}>
               <Glyph icon={focus.icon} color={itemColor(focus)} size="lg" />
               <div className="grow">
                 <div className="label">
@@ -205,16 +262,14 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
           )}
 
           {focusDate && (
-            <section className="card" style={{ marginTop: 12 }} aria-labelledby="today-h">
-              <div className="card-head">
-                <h2 id="today-h">
+            <section aria-labelledby="today-h">
+              <h2 className="section-title" id="today-h">
+                <span>
                   {ongoing ? '今日の予定' : '初日の予定'}
-                  <span className="caption" style={{ marginLeft: 8, fontWeight: 400 }}>{fmtDate(focusDate)}</span>
-                </h2>
-                <button className="text-btn" style={{ minHeight: 32, padding: '4px 0' }} onClick={() => navigate(`/t/${trip.id}/schedule?date=${focusDate}`)}>
-                  すべて
-                </button>
-              </div>
+                  <small style={{ marginLeft: 8 }}>{fmtDate(focusDate)}</small>
+                </span>
+                <button onClick={() => navigate(`/t/${trip.id}/schedule?date=${focusDate}`)}>すべて</button>
+              </h2>
               {timeline.length === 0 ? (
                 <div className="hstack" style={{ justifyContent: 'space-between', padding: '4px 0' }}>
                   <span className="caption">予定はまだありません</span>
@@ -238,7 +293,7 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
           )}
 
           {phase.phase === 'past' && (
-            <button className="card tap now-card" style={{ marginTop: 12 }} onClick={() => navigate(`/t/${trip.id}/journal`)}>
+            <button className="now-card tap" onClick={() => navigate(`/t/${trip.id}/journal`)}>
               <Glyph icon="book" color="#8452C2" size="lg" />
               <div className="grow">
                 <b>旅の記録をまとめる</b>
@@ -250,63 +305,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
         </div>
 
         <div>
-          <div className="grid2" style={{ marginTop: 12 }}>
-            <button className="stat tap" onClick={() => navigate(`/t/${trip.id}/budget`)}>
-              <div className="k"><Icon name="wallet" />{trip.budget > 0 ? '残り予算' : '支出合計'}</div>
-              <div className="v" style={{ color: trip.budget > 0 && s.remaining < 0 ? 'var(--danger)' : undefined }}>
-                {fmtMoney(trip.budget > 0 ? s.remaining : spent, trip.homeCurrency)}
-              </div>
-              <div className="s">{trip.budget > 0 ? `予算 ${fmtMoney(trip.budget, trip.homeCurrency)}` : `確定 ${fmtMoney(s.confirmed, trip.homeCurrency)}`}</div>
-              {trip.budget > 0 && (
-                <div className={`progress${s.remaining < 0 ? ' over' : ''}`}>
-                  <span style={{ width: `${Math.min(100, (spent / trip.budget) * 100)}%` }} />
-                </div>
-              )}
-            </button>
-            <button className="stat tap" onClick={() => navigate(`/t/${trip.id}/packing`)}>
-              <div className="k"><Icon name="checklist" />準備</div>
-              <div className="v">{packing.length ? `${Math.round((packDone / packing.length) * 100)}%` : '—'}</div>
-              <div className="s">{packing.length ? (packLeft ? `持ち物 残り${packLeft}件` : '持ち物 完了') : 'リスト未作成'}</div>
-              {packing.length > 0 && (
-                <div className="progress ok">
-                  <span style={{ width: `${(packDone / packing.length) * 100}%` }} />
-                </div>
-              )}
-            </button>
-            <button className="stat tap" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
-              <div className="k"><Icon name="plane" />次のフライト</div>
-              {nextFlight ? (
-                <>
-                  <div className="v">{nextFlight.f.depTime || '--:--'}<span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text2)', marginLeft: 6 }}>{fmtDateShort(nextFlight.f.depDate)}</span></div>
-                  <div className="s">
-                    {[nextFlight.f.airline, nextFlight.f.flightNo].filter(Boolean).join(' ') || 'フライト'} · {nextFlight.f.fromCode || nextFlight.f.fromName}→{nextFlight.f.toCode || nextFlight.f.toName}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="v faint">—</div>
-                  <div className="s">{flights.length ? '予定されたフライトなし' : '未登録'}</div>
-                </>
-              )}
-            </button>
-            <button className="stat tap" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
-              <div className="k"><Icon name="bed" />{tonightHotel && ongoing ? '今夜の宿' : 'ホテル'}</div>
-              {hotel ? (
-                <>
-                  <div className="v" style={{ fontSize: 15, marginTop: 6 }}>{hotel.name}</div>
-                  <div className="s">
-                    IN {fmtDateShort(hotel.checkInDate)} {hotel.checkInTime}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="v faint">—</div>
-                  <div className="s">未登録</div>
-                </>
-              )}
-            </button>
-          </div>
-
           {todo.length > 0 && (
             <>
               <SectionTitle>やること</SectionTitle>

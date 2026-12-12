@@ -31,7 +31,29 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const addDays = (n) => { const d = new Date(today); d.setDate(d.getDate() + n); return iso(d); };
 
 async function mockApis(ctx) {
-  await ctx.route(/geocoding-api\.open-meteo\.com/, (r) => r.fulfill({ json: { results: [{ name: '台北', latitude: 25.033, longitude: 121.565, country: '台湾', country_code: 'TW', admin1: '台北市', timezone: 'Asia/Taipei' }] } }));
+  await ctx.route(/geocoding-api\.open-meteo\.com/, (r) => {
+    const q = new URL(r.request().url()).searchParams.get('name') || '';
+    r.fulfill({ json: /台北|taipei/i.test(q) ? { results: [{ id: 1668341, name: '台北', latitude: 25.033, longitude: 121.565, country: '台湾', country_code: 'TW', admin1: '台北市', timezone: 'Asia/Taipei', feature_code: 'PPLC' }] } : {} });
+  });
+  // 施設検索（Photon / Wikipedia）: 実際の応答形式に合わせた固定データ。「龍山寺」は通信失敗にしてエラー表示を確認
+  const HNL = { city: 'Honolulu', state: 'Hawaii', country: 'United States', countrycode: 'US', postcode: '96815', street: 'Kalia Road' };
+  const feat = (id, name, key, value, lat, lng, extra) => ({ geometry: { coordinates: [lng, lat] }, properties: { osm_id: id, osm_type: 'W', osm_key: key, osm_value: value, name, ...extra } });
+  await ctx.route(/photon\.komoot\.io/, (r) => {
+    const u = new URL(r.request().url());
+    const q = (u.searchParams.get('q') || '').toLowerCase();
+    if (q.includes('龍山寺')) return r.abort();
+    const features = [];
+    if (q.startsWith('halek')) features.push(feat(1, 'Halekulani', 'tourism', 'hotel', 21.2795, -157.8329, { ...HNL, housenumber: '2199' }), feat(2, 'Halepuna Waikiki by Halekulani', 'tourism', 'hotel', 21.2802, -157.8318, { ...HNL, housenumber: '2233' }));
+    if (q.startsWith('halep')) features.push(feat(2, 'Halepuna Waikiki by Halekulani', 'tourism', 'hotel', 21.2802, -157.8318, { ...HNL, housenumber: '2233' }));
+    r.fulfill({ json: { features } });
+  });
+  await ctx.route(/wikipedia\.org/, (r) => {
+    const u = new URL(r.request().url());
+    const q = u.searchParams.get('gpssearch') || '';
+    if (q.includes('龍山寺')) return r.abort();
+    const pages = 'ハレクラニ'.startsWith(q) || q.startsWith('ハレクラニ') ? [{ pageid: 10, title: 'ハレクラニ', index: 1, description: 'ハワイ州ホノルルのホテル', coordinates: [{ lat: 21.2794, lon: -157.8331, country: 'US' }] }] : [];
+    r.fulfill({ json: { query: { pages } } });
+  });
   await ctx.route(/\/\/api\.open-meteo\.com/, (r) => {
     const days = Array.from({ length: 16 }, (_, i) => addDays(i - 1));
     r.fulfill({ json: { current: { temperature_2m: 21.4, weather_code: 2 }, daily: { time: days, weather_code: days.map((_, i) => (i % 3 ? 2 : 61)), temperature_2m_max: days.map(() => 24), temperature_2m_min: days.map(() => 17), precipitation_probability_max: days.map((_, i) => (i % 3 ? 10 : 70)) } } });
@@ -95,15 +117,69 @@ function check(name, ok, detail = '') {
       await page.locator('#pf-title').fill(title);
       await page.locator('#pf-start').fill(s);
       await page.locator('#pf-end').fill(e);
-      if (coords) await page.getByPlaceholder('住所・施設名・Googleマップのリンク').fill(coords);
+      if (coords) await page.locator('.place-input input').fill(coords);
       await page.locator('.sheet-head').getByRole('button', { name: '追加' }).click();
       await page.locator('.sheet').waitFor({ state: 'detached' });
     };
-    // 場所検索（Nominatim）が使えない場合のエラー表示
+    // 3a. キーボード: 1文字目でフォーカスが外れない（以前は1文字目でキーボードが閉じていた）
     await page.getByRole('button', { name: '予定を追加' }).last().click();
-    await page.locator('#pf-title').fill('龍山寺');
-    await page.getByRole('button', { name: /場所を検索/ }).click();
-    check('場所検索の失敗時にメッセージを表示', await page.getByText(/検索できません/).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false));
+    await page.locator('#pf-title').click();
+    let focusKept = true;
+    for (const ch of ['h', 'a', 'w', 'a']) {
+      await page.keyboard.type(ch);
+      await page.waitForTimeout(60);
+      const id = await page.evaluate(() => document.activeElement && document.activeElement.id);
+      if (id !== 'pf-title') focusKept = false;
+    }
+    check('入力: 1文字目以降もフォーカス（キーボード）が維持される', focusKept && (await page.locator('#pf-title').inputValue()) === 'hawa');
+    // 3b. 日本語変換（IME）: 変換中も入力欄が作り直されず、確定後も続けて入力できる
+    await page.locator('#pf-title').fill('');
+    const cdp = await ctx.newCDPSession(page);
+    const handle = await page.locator('#pf-title').elementHandle();
+    await page.evaluate((el) => { el.dataset.mark = 'same-node'; }, handle);
+    await cdp.send('Input.imeSetComposition', { text: 'は', selectionStart: 1, selectionEnd: 1 });
+    await cdp.send('Input.imeSetComposition', { text: 'はれ', selectionStart: 2, selectionEnd: 2 });
+    await cdp.send('Input.imeSetComposition', { text: 'ハレ', selectionStart: 2, selectionEnd: 2 });
+    await page.waitForTimeout(300); // 検索候補の更新を挟む
+    await cdp.send('Input.insertText', { text: 'ハレ' });
+    await page.keyboard.type('');
+    await cdp.send('Input.imeSetComposition', { text: 'くらに', selectionStart: 3, selectionEnd: 3 });
+    await cdp.send('Input.insertText', { text: 'クラニ' });
+    const imeVal = await page.locator('#pf-title').inputValue();
+    const sameNode = await page.evaluate(() => document.activeElement && document.activeElement.dataset.mark === 'same-node');
+    check('入力: 日本語変換中も入力欄が再生成されず、連続入力できる', imeVal === 'ハレクラニ' && sameNode, `${imeVal} / sameNode=${sameNode}`);
+    // 3c. 予定名「ハレクラニ」から場所の候補 → 選ぶと住所・位置が入る
+    const opt = page.locator('.place-options button', { hasText: 'Honolulu' }).filter({ hasText: 'ハレクラニ' }).first();
+    const optOk = await opt.waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+    const optText = optOk ? await opt.innerText() : '';
+    check('検索: 「ハレクラニ」でハワイの Halekulani が候補に出る（都市・国名つき）', optOk && /Halekulani/.test(optText) && /Honolulu/.test(optText) && /アメリカ/.test(optText), optText.replace(/\s+/g, ' '));
+    const focusDuringSuggest = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    check('入力: 検索候補が更新されてもフォーカスが外れない', focusDuringSuggest === 'pf-title', String(focusDuringSuggest));
+    if (optOk) await opt.click();
+    const addr = await page.locator('.place-input input').inputValue();
+    check('検索: 候補を選ぶと住所が自動入力される', /2199 Kalia Road/.test(addr) && /Honolulu/.test(addr), addr);
+    check('検索: 候補を選ぶと緯度経度が設定される', await page.getByText(/地図に表示されます|を設定しました/).first().isVisible().catch(() => false));
+    // 3d. 場所欄で直接検索（ローマ字の表記揺れ: ハレプナ → Halepuna）
+    await page.locator('.place-input input').fill('');
+    await page.locator('.place-input input').click();
+    await page.keyboard.type('ハレプナ', { delay: 40 });
+    const opt2 = page.locator('.place-options button', { hasText: 'Halepuna' }).first();
+    const opt2Ok = await opt2.waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+    check('検索: 「ハレプナ」で Halepuna Waikiki が候補に出る', opt2Ok);
+    if (opt2Ok) await opt2.click();
+    check('検索: 場所欄で選んだ住所が反映される', /2233 Kalia Road/.test(await page.locator('.place-input input').inputValue()));
+    await shot('03b-place-search');
+    await page.locator('.sheet-head').getByRole('button', { name: '追加' }).click();
+    await page.locator('.sheet').waitFor({ state: 'detached' });
+    await page.getByText('ハレクラニ').first().click();
+    check('検索: 保存後も住所・位置が保持される', /2233 Kalia Road/.test(await page.locator('.place-input input').inputValue()));
+    await page.locator('.sheet-head').getByRole('button', { name: /キャンセル|閉じる/ }).click();
+    await page.locator('.sheet').waitFor({ state: 'detached' });
+    // 3e. 通信できないときのエラー表示
+    await page.getByRole('button', { name: '予定を追加' }).last().click();
+    await page.locator('.place-input input').click();
+    await page.keyboard.type('龍山寺');
+    check('検索: 通信できないときはメッセージを表示', await page.getByText(/検索できません/).first().waitFor({ timeout: 6000 }).then(() => true).catch(() => false));
     await page.locator('.sheet-head').getByRole('button', { name: 'キャンセル' }).click();
     await page.locator('.sheet').waitFor({ state: 'detached' });
     await addPlan('故宮博物院', '10:00', '12:00', '25.1024, 121.5485');
