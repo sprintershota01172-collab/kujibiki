@@ -23,18 +23,19 @@ export function mdw(date: string): { md: string; wd: string; m: number; d: numbe
 
 /** タビのマーク（地平線と日の出）。アプリアイコンと同じ形 */
 export function BrandMark({ className = '' }: { className?: string }) {
+  // コーラルの太陽が地平線から昇る（線は文字色）
   return (
-    <svg className={className} viewBox="96 150 320 220" aria-hidden="true" focusable="false">
+    <svg className={className} viewBox="96 180 320 220" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id="tabi-au" gradientUnits="userSpaceOnUse" x1="120" y1="160" x2="400" y2="360">
-          <stop offset="0" stopColor="#E3CD9C" />
-          <stop offset="1" stopColor="#B8975C" />
+        <linearGradient id="tabi-sun" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FFB592" />
+          <stop offset="1" stopColor="#EE6A4D" />
         </linearGradient>
       </defs>
-      <g fill="none" stroke="url(#tabi-au)" strokeLinecap="round">
-        <path d="M140.5 278 A118 118 0 0 1 371.5 278" strokeWidth="22" strokeLinecap="butt" />
-        <line x1="112" y1="300" x2="400" y2="300" strokeWidth="22" />
-        <line x1="176" y1="344" x2="336" y2="344" strokeWidth="16" opacity="0.7" />
+      <path d="M144 300 A112 112 0 0 1 368 300 Z" fill="url(#tabi-sun)" />
+      <g fill="none" stroke="currentColor" strokeLinecap="round">
+        <line x1="104" y1="334" x2="408" y2="334" strokeWidth="26" />
+        <line x1="172" y1="384" x2="340" y2="384" strokeWidth="20" opacity="0.55" />
       </g>
     </svg>
   );

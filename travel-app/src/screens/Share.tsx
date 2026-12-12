@@ -336,7 +336,7 @@ export default function Share() {
             }
           }}
         >
-          <Glyph icon="download" color="#2d5be3" />
+          <Glyph icon="download" color="#5652D6" />
           <div className="grow">
             <div className="label">旅行を書き出す</div>
             <div className="sub">予定・予約・支出・写真を1つのファイルに（暗号化保管庫は含みません）</div>

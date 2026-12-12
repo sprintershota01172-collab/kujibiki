@@ -327,7 +327,7 @@ function Vault() {
       <div className="list">
         {!exists ? (
           <button className="row indent" onClick={() => setPin('setup')}>
-            <Glyph icon="lock" color="#4b5563" />
+            <Glyph icon="lock" color="#5652D6" />
             <div className="grow">
               <div className="label">PINを設定して使い始める</div>
               <div className="sub">パスポート・保険証券などを暗号化して端末内に保存</div>
@@ -336,7 +336,7 @@ function Vault() {
           </button>
         ) : !unlocked ? (
           <button className="row indent" onClick={() => setPin('unlock')}>
-            <Glyph icon="lock" color="#4b5563" />
+            <Glyph icon="lock" color="#5652D6" />
             <div className="grow">
               <div className="label">ロック中（{entries.length}件）</div>
               <div className="sub">タップしてPINで解除</div>

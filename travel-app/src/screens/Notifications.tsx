@@ -12,7 +12,7 @@ import { Glyph } from '../ui/kit';
 
 const LEADS = [10, 15, 30, 60, 90, 120, 180, 240, 1440];
 const leadLabel = (m: number) => (m >= 1440 ? `${m / 1440}日前` : m >= 60 ? `${m / 60}時間前` : `${m}分前`);
-const ICON: Record<ReminderType, [IconName, string]> = { departure: ['suitcase', '#2F9461'], flight: ['plane', '#3366D6'], checkin: ['bed', '#8452C2'], plan: ['pin', '#D0435C'], packing: ['checklist', '#1E8A9C'], booking: ['note', '#D07A1F'] };
+const ICON: Record<ReminderType, [IconName, string]> = { departure: ['suitcase', '#18966E'], flight: ['plane', '#5652D6'], checkin: ['bed', '#EE6A4D'], plan: ['pin', '#C24F9A'], packing: ['checklist', '#2F86C9'], booking: ['note', '#D9A21F'] };
 /** 通知タイトル先頭の絵文字（端末通知用）は画面上では表示しない */
 const plainTitle = (t: string) => t.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
 
@@ -101,7 +101,7 @@ export default function Notifications() {
           </div>
         ) : perm !== 'granted' ? (
           <button className="row" onClick={ask}>
-            <Glyph icon="bell" color="#2d5be3" />
+            <Glyph icon="bell" color="#5652D6" />
             <div className="grow">
               <div className="label" style={{ color: 'var(--accent)' }}>通知を許可する</div>
               <div className="sub">{perm === 'denied' ? '拒否されています。端末の設定 → 通知 から許可してください' : 'アプリを開いている間・バックグラウンド復帰時に通知します'}</div>
