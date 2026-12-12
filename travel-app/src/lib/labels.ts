@@ -4,29 +4,29 @@ import type { IconName } from '../ui/Icon';
 
 /** 種類ごとの表示。color は落ち着いたトーンで統一（背景は色の薄い面として使う） */
 export const PLAN_LABEL: Record<PlanType, { label: string; emoji: string; icon: IconName; color: string }> = {
-  flight: { label: '飛行機', emoji: '✈️', icon: 'plane', color: '#2E4670' },
-  train: { label: '電車', emoji: '🚆', icon: 'train', color: '#3B6E86' },
-  bus: { label: 'バス', emoji: '🚌', icon: 'bus', color: '#4F7A6C' },
-  car: { label: 'レンタカー', emoji: '🚗', icon: 'car', color: '#4B5878' },
-  hotel: { label: 'ホテル', emoji: '🏨', icon: 'bed', color: '#9A7A4C' },
-  restaurant: { label: 'レストラン', emoji: '🍽️', icon: 'utensils', color: '#B9654A' },
-  sightseeing: { label: '観光', emoji: '📍', icon: 'landmark', color: '#2B7F7A' },
-  shopping: { label: 'ショッピング', emoji: '🛍️', icon: 'shopping', color: '#8A6A8E' },
-  free: { label: '自由時間', emoji: '☕️', icon: 'coffee', color: '#7C8088' },
-  other: { label: 'その他', emoji: '📝', icon: 'note', color: '#646B75' },
+  flight: { label: '飛行機', emoji: '✈️', icon: 'plane', color: '#5652D6' },
+  train: { label: '電車', emoji: '🚆', icon: 'train', color: '#2F86C9' },
+  bus: { label: 'バス', emoji: '🚌', icon: 'bus', color: '#1A9A8A' },
+  car: { label: 'レンタカー', emoji: '🚗', icon: 'car', color: '#6A6FA8' },
+  hotel: { label: 'ホテル', emoji: '🏨', icon: 'bed', color: '#EE6A4D' },
+  restaurant: { label: 'レストラン', emoji: '🍽️', icon: 'utensils', color: '#E8853A' },
+  sightseeing: { label: '観光', emoji: '📍', icon: 'landmark', color: '#18966E' },
+  shopping: { label: 'ショッピング', emoji: '🛍️', icon: 'shopping', color: '#C24F9A' },
+  free: { label: '自由時間', emoji: '☕️', icon: 'coffee', color: '#8E7BD8' },
+  other: { label: 'その他', emoji: '📝', icon: 'note', color: '#7D7F99' },
 };
 
 export const EXPENSE_LABEL: Record<ExpenseCategory, { label: string; emoji: string; icon: IconName; color: string }> = {
-  flight: { label: '航空券', emoji: '✈️', icon: 'plane', color: '#2E4670' },
-  hotel: { label: 'ホテル', emoji: '🏨', icon: 'bed', color: '#A4864F' },
-  food: { label: '食事', emoji: '🍽️', icon: 'utensils', color: '#B9654A' },
-  transport: { label: '交通費', emoji: '🚆', icon: 'train', color: '#3B6E86' },
-  activity: { label: '観光・アクティビティ', emoji: '🎡', icon: 'landmark', color: '#2B7F7A' },
-  shopping: { label: 'ショッピング', emoji: '🛍️', icon: 'shopping', color: '#8A6A8E' },
-  souvenir: { label: 'お土産', emoji: '🎁', icon: 'gift', color: '#A6813A' },
-  telecom: { label: '通信費', emoji: '📶', icon: 'wifi', color: '#56708F' },
-  insurance: { label: '保険', emoji: '🛡️', icon: 'shield', color: '#4F7A5C' },
-  other: { label: 'その他', emoji: '🧾', icon: 'receipt', color: '#7B8089' },
+  flight: { label: '航空券', emoji: '✈️', icon: 'plane', color: '#5652D6' },
+  hotel: { label: 'ホテル', emoji: '🏨', icon: 'bed', color: '#EE6A4D' },
+  food: { label: '食事', emoji: '🍽️', icon: 'utensils', color: '#E8853A' },
+  transport: { label: '交通費', emoji: '🚆', icon: 'train', color: '#2F86C9' },
+  activity: { label: '観光・アクティビティ', emoji: '🎡', icon: 'landmark', color: '#18966E' },
+  shopping: { label: 'ショッピング', emoji: '🛍️', icon: 'shopping', color: '#C24F9A' },
+  souvenir: { label: 'お土産', emoji: '🎁', icon: 'gift', color: '#D9A21F' },
+  telecom: { label: '通信費', emoji: '📶', icon: 'wifi', color: '#3D9BD6' },
+  insurance: { label: '保険', emoji: '🛡️', icon: 'shield', color: '#4FA36B' },
+  other: { label: 'その他', emoji: '🧾', icon: 'receipt', color: '#7D7F99' },
 };
 
 export const PACKING_LABEL: Record<PackingCategory, { label: string; emoji: string; icon: IconName }> = {
@@ -54,20 +54,19 @@ export const DOC_LABEL: Record<DocType, { label: string; emoji: string; icon: Ic
   other: { label: 'その他', emoji: '📄', icon: 'doc' },
 };
 
-/** 表紙の色（同系色のごく浅い濃淡。派手なグラデーションにはしない） */
+/** 写真が無いときの旅のテーマ色（白い文字が読める深さの、夜空〜夕焼けのグラデーション） */
 export const GRADIENTS = [
-  // 写真が無いときの旅のテーマ色（深い色の単色に近いグラデーション。上に金の織り柄を重ねる）
-  'linear-gradient(170deg,#0F2042 0%,#16294D 100%)',
-  'linear-gradient(170deg,#3B1C24 0%,#4A2530 100%)',
-  'linear-gradient(170deg,#11302C 0%,#173C37 100%)',
-  'linear-gradient(170deg,#3D2A14 0%,#4B341A 100%)',
-  'linear-gradient(170deg,#1D2233 0%,#262C40 100%)',
-  'linear-gradient(170deg,#2A1F3A 0%,#342848 100%)',
-  'linear-gradient(170deg,#3E1F17 0%,#4C281F 100%)',
-  'linear-gradient(170deg,#0E2536 0%,#143044 100%)',
+  'linear-gradient(150deg,#3A37A0 0%,#22214A 62%,#1A1938 100%)',
+  'linear-gradient(150deg,#B84A5E 0%,#5B2A6E 60%,#2A1B4A 100%)',
+  'linear-gradient(150deg,#14857A 0%,#14465E 60%,#122B45 100%)',
+  'linear-gradient(150deg,#D0603F 0%,#8A3456 60%,#3B1E4C 100%)',
+  'linear-gradient(150deg,#2F6FB8 0%,#26398A 60%,#1C1E55 100%)',
+  'linear-gradient(150deg,#7A4CC8 0%,#45288A 60%,#231850 100%)',
+  'linear-gradient(150deg,#C2477F 0%,#6A2C78 60%,#2B1A4D 100%)',
+  'linear-gradient(150deg,#1F8FB0 0%,#1D5384 60%,#16285A 100%)',
 ];
 
-export const TRAVELER_COLORS = ['#2C5596', '#9C5B3B', '#5B7B6E', '#7A3B4A', '#8A6A8E', '#3E6E8E', '#A4864F', '#7C8088'];
+export const TRAVELER_COLORS = ['#5652D6', '#EE6A4D', '#18966E', '#C24F9A', '#2F86C9', '#D9A21F', '#8E7BD8', '#7D7F99'];
 
 /** 主要通貨（為替APIが対応するISO 4217コード） */
 export const CURRENCIES: { code: string; name: string; symbol: string; digits: number }[] = [

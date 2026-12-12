@@ -61,6 +61,8 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: true,
       target: 'es2020',
       chunkSizeWarningLimit: 900,
+      // フォントは data: URL に埋め込まない（CSP の font-src 'self' で拒否されるため、すべてファイルとして配信する）
+      assetsInlineLimit: (file: string) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
     },
     plugins: [
       react(),
@@ -79,8 +81,8 @@ export default defineConfig(({ mode }) => {
           scope: './',
           display: 'standalone',
           orientation: 'portrait',
-          background_color: '#f7f4ec',
-          theme_color: '#f7f4ec',
+          background_color: '#f3f3f8',
+          theme_color: '#f3f3f8',
           icons: [
             { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
             { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -89,18 +91,18 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
-          // 和文フォント（Noto Sans JP）は文字種ごとに分割された約120ファイル。必要な分だけ実行時に読み込んでキャッシュする
-          globIgnores: ['**/noto-sans-jp-*.woff2'],
+          // 和文フォント（Zen Maru Gothic）は文字種ごとに分割された多数のファイル。必要な分だけ実行時に読み込んでキャッシュする
+          globIgnores: ['**/zen-maru-gothic-*.woff2'],
           importScripts: ['sw-notify.js'],
           navigateFallback: 'index.html',
           cleanupOutdatedCaches: true,
           runtimeCaching: [
             {
-              urlPattern: /\/assets\/noto-sans-jp-.*\.woff2$/,
+              urlPattern: /\/assets\/zen-maru-gothic-.*\.woff2$/,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'fonts-jp',
-                expiration: { maxEntries: 160, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 365 },
                 cacheableResponse: { statuses: [0, 200] },
               },
             },

@@ -172,7 +172,7 @@ function DataSection() {
       <div className="section-title">データ</div>
       <div className="list">
         <button className="row indent" onClick={() => input.current?.click()}>
-          <Glyph icon="upload" color="#2d5be3" />
+          <Glyph icon="upload" color="#5652D6" />
           <div className="grow">
             <div className="label">旅行ファイルを読み込む</div>
             <div className="sub">「書き出し」で作った旅行ファイル（.json）</div>
