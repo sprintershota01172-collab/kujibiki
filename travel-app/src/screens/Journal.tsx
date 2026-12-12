@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { summarize } from '../lib/budget';
-import { eachDate, fmtDateShort } from '../lib/dates';
+import { eachDate, fmtDate, fmtDateShort } from '../lib/dates';
 import { blankJournal } from '../lib/defaults';
 import { EXPENSE_LABEL, fmtMoney, PLAN_LABEL } from '../lib/labels';
 import { createRecord, removeRecord, restoreRecord, updateRecord } from '../lib/repo';
@@ -12,6 +12,7 @@ import { Empty, Field, Segmented, ToggleRow } from '../ui/form';
 import { useTripRows } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 import { Sheet } from '../ui/Sheet';
+import { DateField } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
 import { SyncBadge, TripHeader, useTripCtx } from './TripShell';
 import { Glyph } from '../ui/kit';
@@ -59,10 +60,15 @@ function EntrySheet({ entry, date, onClose }: { entry?: JournalEntry; date: stri
           <input id="j-title" className="input" value={e.title} maxLength={120} placeholder="例: 夕暮れの港" onChange={(x) => set({ title: x.target.value })} />
         </Field>
         <Field label="日付" htmlFor="j-date">
-          <select id="j-date" className="select" value={e.date} onChange={(x) => set({ date: x.target.value })}>
-            {!days.includes(e.date) && <option value={e.date}>{fmtDateShort(e.date)}</option>}
-            {days.map((d, i) => <option key={d} value={d}>{i + 1}日目 {fmtDateShort(d)}</option>)}
-          </select>
+          <DateField
+            id="j-date"
+            title="日付"
+            value={e.date}
+            onChange={(v) => v && set({ date: v })}
+            format={(x) => (days.includes(x) ? `${days.indexOf(x) + 1}日目 · ${fmtDate(x)}` : fmtDate(x, true))}
+            range={days.length ? { start: days[0], end: days[days.length - 1] } : undefined}
+            chips={days.map((d, i) => ({ label: `${i + 1}日目`, date: d }))}
+          />
         </Field>
         <Field label="場所" htmlFor="j-place">
           <input id="j-place" className="input" value={e.placeName} maxLength={120} onChange={(x) => set({ placeName: x.target.value })} />

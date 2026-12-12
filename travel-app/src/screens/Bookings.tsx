@@ -16,6 +16,7 @@ import { Icon } from '../ui/Icon';
 import { NameSuggestions, PlaceField } from '../ui/PlaceField';
 import { navigate } from '../ui/router';
 import { Sheet } from '../ui/Sheet';
+import { DateField, TimeField, tripDayChips } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
 import { SyncBadge, useTripCtx } from './TripShell';
 import { Glyph, NavBar } from '../ui/kit';
@@ -82,6 +83,8 @@ function AirportInput({ id, code, onPick }: { id: string; code: string; onPick: 
 
 function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void }) {
   const { trip, readOnly } = useTripCtx();
+  const tripRange = { start: trip.startDate, end: trip.endDate };
+  const chips = tripDayChips(trip.startDate, trip.endDate);
   const toast = useToast();
   const [d, setD] = useState(() => (flight ? { ...flight } : { ...blankFlight(trip.id, trip.startDate, trip.homeCurrency), arrTz: trip.timezone }));
   const [price, setPrice] = useState(flight?.price != null ? String(flight.price) : '');
@@ -139,10 +142,10 @@ function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void 
         {d.fromName && <div className="field-hint">{d.fromName}</div>}
         <div className="row2">
           <Field label="出発日（現地）" error={errors.depDate} htmlFor="ff-dd">
-            <input id="ff-dd" type="date" className="input" value={d.depDate} onChange={(e) => { const v = e.target.value; setD((x) => ({ ...x, depDate: v, arrDate: !x.arrDate || x.arrDate < v ? v : x.arrDate })); setDirty(true); }} />
+            <DateField id="ff-dd" title="出発日（現地）" value={d.depDate} invalid={!!errors.depDate} allowClear defaultValue={trip.startDate} range={tripRange} chips={chips} onChange={(v) => { setD((x) => ({ ...x, depDate: v, arrDate: v && (!x.arrDate || x.arrDate < v) ? v : x.arrDate })); setDirty(true); }} />
           </Field>
           <Field label="出発時刻（現地）" error={errors.depTime} htmlFor="ff-dtm">
-            <input id="ff-dtm" type="time" className="input" value={d.depTime} onChange={(e) => set('depTime', e.target.value)} />
+            <TimeField id="ff-dtm" title="出発時刻（現地）" value={d.depTime} invalid={!!errors.depTime} onChange={(v) => set('depTime', v)} />
           </Field>
         </div>
         <Field label="出発地のタイムゾーン" htmlFor="ff-dtz">
@@ -160,10 +163,10 @@ function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void 
         {d.toName && <div className="field-hint">{d.toName}</div>}
         <div className="row2">
           <Field label="到着日（現地）" error={errors.arrDate} htmlFor="ff-ad">
-            <input id="ff-ad" type="date" className="input" value={d.arrDate} onChange={(e) => set('arrDate', e.target.value)} />
+            <DateField id="ff-ad" title="到着日（現地）" value={d.arrDate} invalid={!!errors.arrDate} allowClear defaultValue={d.depDate || trip.startDate} range={tripRange} chips={chips} onChange={(v) => set('arrDate', v)} />
           </Field>
           <Field label="到着時刻（現地）" error={errors.arrTime} htmlFor="ff-atm">
-            <input id="ff-atm" type="time" className="input" value={d.arrTime} onChange={(e) => set('arrTime', e.target.value)} />
+            <TimeField id="ff-atm" title="到着時刻（現地）" value={d.arrTime} invalid={!!errors.arrTime} defaultValue={d.depTime || undefined} onChange={(v) => set('arrTime', v)} />
           </Field>
         </div>
         <Field label="到着地のタイムゾーン" htmlFor="ff-atz">
@@ -230,6 +233,8 @@ function FlightForm({ flight, onClose }: { flight?: Flight; onClose: () => void 
 
 function HotelForm({ hotel, onClose }: { hotel?: Hotel; onClose: () => void }) {
   const { trip, readOnly } = useTripCtx();
+  const tripRange = { start: trip.startDate, end: trip.endDate };
+  const chips = tripDayChips(trip.startDate, trip.endDate);
   const toast = useToast();
   const [d, setD] = useState(() => (hotel ? { ...hotel } : { ...blankHotel(trip.id, trip.startDate, trip.endDate, trip.localCurrency) }));
   const [price, setPrice] = useState(hotel?.price != null ? String(hotel.price) : '');
@@ -279,18 +284,18 @@ function HotelForm({ hotel, onClose }: { hotel?: Hotel; onClose: () => void }) {
         <PlaceField value={{ address: d.address, lat: d.lat, lng: d.lng }} title={d.name} near={trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null} onChange={(v) => { setD((x) => ({ ...x, ...v })); setDirty(true); }} onPicked={(p) => { if (!d.name.trim()) set('name', p.name); }} />
         <div className="row2">
           <Field label="チェックイン" error={errors.checkInDate} htmlFor="hf-cid">
-            <input id="hf-cid" type="date" className="input" value={d.checkInDate} onChange={(e) => { const v = e.target.value; setD((x) => ({ ...x, checkInDate: v, checkOutDate: !x.checkOutDate || x.checkOutDate <= v ? addDays(v, 1) : x.checkOutDate })); setDirty(true); }} />
+            <DateField id="hf-cid" title="チェックイン" value={d.checkInDate} invalid={!!errors.checkInDate} allowClear defaultValue={trip.startDate} range={tripRange} chips={chips} onChange={(v) => { setD((x) => ({ ...x, checkInDate: v, checkOutDate: v && (!x.checkOutDate || x.checkOutDate <= v) ? addDays(v, 1) : x.checkOutDate })); setDirty(true); }} />
           </Field>
           <Field label="時刻" error={errors.startTime} htmlFor="hf-cit">
-            <input id="hf-cit" type="time" className="input" value={d.checkInTime} onChange={(e) => set('checkInTime', e.target.value)} />
+            <TimeField id="hf-cit" title="チェックイン時刻" value={d.checkInTime} invalid={!!errors.startTime} defaultValue="15:00" onChange={(v) => set('checkInTime', v)} />
           </Field>
         </div>
         <div className="row2">
           <Field label="チェックアウト" error={errors.checkOutDate} hint={nights > 0 ? `${nights}泊` : undefined} htmlFor="hf-cod">
-            <input id="hf-cod" type="date" className="input" value={d.checkOutDate} onChange={(e) => set('checkOutDate', e.target.value)} />
+            <DateField id="hf-cod" title="チェックアウト" value={d.checkOutDate} invalid={!!errors.checkOutDate} allowClear min={d.checkInDate || undefined} defaultValue={d.checkInDate ? addDays(d.checkInDate, 1) : trip.startDate} range={tripRange} chips={chips} onChange={(v) => set('checkOutDate', v)} />
           </Field>
           <Field label="時刻" error={errors.endTime} htmlFor="hf-cot">
-            <input id="hf-cot" type="time" className="input" value={d.checkOutTime} onChange={(e) => set('checkOutTime', e.target.value)} />
+            <TimeField id="hf-cot" title="チェックアウト時刻" value={d.checkOutTime} invalid={!!errors.endTime} defaultValue="11:00" onChange={(v) => set('checkOutTime', v)} />
           </Field>
         </div>
         <div className="row2">

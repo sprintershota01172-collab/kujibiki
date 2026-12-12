@@ -12,10 +12,13 @@ interface Props {
   full?: boolean;
   /** 入力中は下スワイプ・背景タップで閉じる前に確認する */
   dirty?: boolean;
+  /** 外から閉じる（アニメーション付き）ための参照 */
+  api?: { current: { close: (force?: boolean) => void } | null };
+  className?: string;
 }
 
 /** iOS風のボトムシート。下スワイプ・背景タップ・Escで閉じる */
-export function Sheet({ title, onClose, children, action, leftLabel = action ? 'キャンセル' : '閉じる', full, dirty }: Props) {
+export function Sheet({ title, onClose, children, action, leftLabel = action ? 'キャンセル' : '閉じる', full, dirty, api, className }: Props) {
   const [closing, setClosing] = useState(false);
   const [dy, setDy] = useState(0);
   const start = useRef<number | null>(null);
@@ -38,10 +41,16 @@ export function Sheet({ title, onClose, children, action, leftLabel = action ? '
   };
   const closeRef = useRef(close);
   closeRef.current = close;
+  if (api) api.current = { close: (force = false) => closeRef.current(force) };
 
   // 開いたときに一度だけ実行（フォーカス移動・背景スクロール固定・Esc）
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
+    // 重なったシート（日時の選択など）では一番上のシートだけが Esc に反応する
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const sheets = document.querySelectorAll('.sheet');
+      if (sheets[sheets.length - 1] === ref.current) closeRef.current();
+    };
     window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -105,7 +114,7 @@ export function Sheet({ title, onClose, children, action, leftLabel = action ? '
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`sheet${full ? ' full' : ''}${closing ? ' closing' : ''}`}
+        className={`sheet${full ? ' full' : ''}${closing ? ' closing' : ''}${className ? ' ' + className : ''}`}
         style={dy ? { transform: `translateY(${dy}px)`, transition: 'none' } : undefined}
       >
         <div className="sheet-grab" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />

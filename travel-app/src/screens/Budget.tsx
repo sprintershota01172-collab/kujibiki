@@ -13,6 +13,7 @@ import { useOnline, useTripRows } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 import { navigate } from '../ui/router';
 import { Sheet } from '../ui/Sheet';
+import { DateField, tripDayChips } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
 import { SyncBadge, useTripCtx } from './TripShell';
 import { Glyph, NavBar } from '../ui/kit';
@@ -146,7 +147,7 @@ function ExpenseForm({ expense, onClose }: { expense?: Expense; onClose: () => v
         </Field>
         <div className="row2">
           <Field label="日付" error={errors.date} htmlFor="ef-date">
-            <input id="ef-date" type="date" className="input" value={d.date} onChange={(e) => set('date', e.target.value)} />
+            <DateField id="ef-date" title="支出の日付" value={d.date} invalid={!!errors.date} defaultValue={defDate} range={isValidDate(trip.startDate) ? { start: trip.startDate, end: trip.endDate } : undefined} chips={tripDayChips(trip.startDate, trip.endDate)} onChange={(v) => set('date', v)} />
           </Field>
           <Field label="状態">
             <Segmented value={d.status} onChange={(v) => set('status', v)} options={[{ value: 'confirmed', label: '確定' }, { value: 'planned', label: '予定' }]} label="状態" />
