@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { listTimeZones, offsetLabel, deviceTimeZone } from '../lib/dates';
+import { addDays, diffDays, listTimeZones, offsetLabel, deviceTimeZone } from '../lib/dates';
 import { addAttachment } from '../lib/files';
 import { searchCity, type CityResult } from '../lib/geocode';
 import { currencyForCountry, GRADIENTS } from '../lib/labels';
@@ -11,6 +11,7 @@ import { useAttachmentUrl } from '../ui/attachments';
 import { AmountInput, CurrencySelect, Field } from '../ui/form';
 import { Icon } from '../ui/Icon';
 import { Sheet } from '../ui/Sheet';
+import { DateField } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
 import { uuid } from '../lib/ids';
 
@@ -132,20 +133,24 @@ export function TripForm({ trip, onClose, onSaved }: { trip?: Trip; onClose: () 
         </Field>
         <div className="row2">
           <Field label="出発日" error={errors.startDate} htmlFor="tf-start">
-            <input
+            <DateField
               id="tf-start"
-              type="date"
-              className={`input${errors.startDate ? ' invalid' : ''}`}
+              title="出発日"
               value={d.startDate}
-              onChange={(e) => {
-                const v = e.target.value;
-                setD((x) => ({ ...x, startDate: v, endDate: !x.endDate || x.endDate < v ? v : x.endDate }));
+              invalid={!!errors.startDate}
+              range={d.startDate && d.endDate ? { start: d.startDate, end: d.endDate } : undefined}
+              onChange={(v) => {
+                setD((x) => {
+                  // 出発日を動かしたら、日数を保ったまま帰宅日も動かす
+                  const len = x.startDate && x.endDate && x.endDate >= x.startDate ? diffDays(x.startDate, x.endDate) : 0;
+                  return { ...x, startDate: v, endDate: !x.endDate || x.endDate < v || len ? addDays(v, len) : x.endDate };
+                });
                 setDirty(true);
               }}
             />
           </Field>
           <Field label="帰宅日" error={errors.endDate} htmlFor="tf-end">
-            <input id="tf-end" type="date" className={`input${errors.endDate ? ' invalid' : ''}`} value={d.endDate} min={d.startDate || undefined} onChange={(e) => set('endDate', e.target.value)} />
+            <DateField id="tf-end" title="帰宅日" value={d.endDate} invalid={!!errors.endDate} min={d.startDate || undefined} defaultValue={d.startDate || undefined} range={d.startDate && d.endDate ? { start: d.startDate, end: d.endDate } : undefined} onChange={(v) => set('endDate', v)} />
           </Field>
         </div>
         <div className="row2">

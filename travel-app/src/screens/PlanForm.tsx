@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { eachDate, fmtDateShort, fmtDuration, toMinutes } from '../lib/dates';
+import { diffDays, eachDate, fmtDate, fromMinutes, toMinutes } from '../lib/dates';
+import { deltaLabel, shiftPlanTimes, spanMinutes } from '../lib/datetime';
 import { blankPlan } from '../lib/defaults';
 import { directionsUrl, placeUrl, safeUrl, type MapApp } from '../lib/geo';
 import { PLAN_LABEL } from '../lib/labels';
@@ -14,6 +15,7 @@ import { Icon } from '../ui/Icon';
 import { NameSuggestions, PlaceField } from '../ui/PlaceField';
 import { isLatLng } from '../lib/geo';
 import { Sheet } from '../ui/Sheet';
+import { DateField, DurationStepper, TimeField } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
 import { useTripCtx } from './TripShell';
 import { fmtDateTime } from '../lib/dates';
@@ -27,7 +29,8 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
   const toast = useToast();
   const [d, setD] = useState(() => (plan ? { ...plan } : { ...blankPlan(trip.id, date, trip.localCurrency) }));
   const [cost, setCost] = useState(plan?.cost != null ? String(plan.cost) : '');
-  const [duration, setDuration] = useState(plan?.durationMin ? String(plan.durationMin) : '');
+  const [duration, setDuration] = useState<number | null>(plan?.durationMin ? plan.durationMin : null);
+  const [shiftNote, setShiftNote] = useState('');
   const [toBudget, setToBudget] = useState(plan ? plan.expenseId !== null || plan.cost === null : true);
   const [more, setMore] = useState(!!plan && !!(plan.bookingRef || plan.url || plan.caution || plan.photoIds.length || plan.cost !== null));
   const [errors, setErrors] = useState<Errors>({});
@@ -43,7 +46,8 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
 
   const save = async () => {
     const c = parseAmount(cost);
-    const dur = parseAmount(duration);
+    const span = spanMinutes(d.startTime, d.endTime);
+    const dur = span ?? duration;
     const e: Errors = { ...validateTimes(d.startTime, d.endTime), ...validateUrl(d.url), ...validateMoney(c === null ? null : c, 'cost') };
     if (!d.title.trim()) e.title = '予定名を入力してください';
     if (dur !== null && (Number.isNaN(dur) || dur < 0 || dur > 60 * 48)) e.duration = '0〜2880分で入力してください';
@@ -110,9 +114,43 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
 
   const dirUrl = plan ? directionsUrl(d, trip.moveMode, mapApp) : null;
   const mapLink = plan ? placeUrl(d, mapApp) : null;
-  const sm = toMinutes(d.startTime);
-  const em = toMinutes(d.endTime);
-  const spanText = sm !== null && em !== null ? fmtDuration(em >= sm ? em - sm : em + 1440 - sm) : '';
+  const span = spanMinutes(d.startTime, d.endTime);
+  const days = eachDate(trip.startDate, trip.endDate);
+  const dayNo = (x: string) => days.indexOf(x) + 1;
+  const inTrip = (x: string) => !days.length || days.includes(x);
+
+  // 開始を変えたら、終了は間隔を保ったまま一緒に動かす
+  const setStart = (v: string) => {
+    setD((x) => {
+      const sp = spanMinutes(x.startTime, x.endTime);
+      const nv = toMinutes(v);
+      return { ...x, startTime: v, endTime: sp !== null && nv !== null ? fromMinutes(nv + sp) : x.endTime };
+    });
+    setDirty(true);
+  };
+  // 所要時間: 終了時刻があれば終了を動かす。なければ所要時間として保存
+  const setSpan = (v: number | null) => {
+    const sm = toMinutes(d.startTime);
+    if (span !== null && sm !== null) {
+      const nv = Math.min(1435, v ?? 0);
+      setD((x) => ({ ...x, endTime: fromMinutes(sm + nv) }));
+    } else setDuration(v);
+    setDirty(true);
+  };
+  // ワンタップで予定ごとずらす（30分後・翌日 など）
+  const shift = (min: number, label: string) => {
+    const before = d;
+    const next = shiftPlanTimes(d, min);
+    setD((x) => ({ ...x, ...next }));
+    setDirty(true);
+    const moved = next.date !== before.date ? ` · ${fmtDate(next.date)}` : '';
+    setShiftNote(`${label}にずらしました${next.startTime ? `（${before.startTime || '—'} → ${next.startTime}）` : ''}${moved}`);
+  };
+  const canShift = (min: number) => {
+    const next = shiftPlanTimes(d, min);
+    if (min % 1440 !== 0 && toMinutes(d.startTime) === null) return false;
+    return inTrip(next.date) || !inTrip(d.date);
+  };
 
   return (
     <Sheet
@@ -180,25 +218,45 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
             />
           </Field>
           <Field label="日付" htmlFor="pf-date">
-            <select id="pf-date" className="select" value={d.date} onChange={(e) => set('date', e.target.value)}>
-              {eachDate(trip.startDate, trip.endDate).map((x, i) => (
-                <option key={x} value={x}>
-                  {i + 1}日目 {fmtDateShort(x)}
-                </option>
-              ))}
-              {!eachDate(trip.startDate, trip.endDate).includes(d.date) && <option value={d.date}>{fmtDateShort(d.date)}</option>}
-            </select>
+            <DateField
+              id="pf-date"
+              title="日付"
+              value={d.date}
+              onChange={(v) => v && set('date', v)}
+              format={(x) => (dayNo(x) ? `${dayNo(x)}日目 · ${fmtDate(x)}` : fmtDate(x, true))}
+              min={days.length && inTrip(d.date) ? trip.startDate : undefined}
+              max={days.length && inTrip(d.date) ? trip.endDate : undefined}
+              range={days.length ? { start: trip.startDate, end: trip.endDate } : undefined}
+              chips={days.map((x, i) => ({ label: `${i + 1}日目`, date: x }))}
+            />
           </Field>
-          <div className="row3 row-time">
+          <div className="row2">
             <Field label="開始" error={errors.startTime} htmlFor="pf-start">
-              <input id="pf-start" type="time" className="input" value={d.startTime} onChange={(e) => set('startTime', e.target.value)} />
+              <TimeField id="pf-start" title="開始時刻" value={d.startTime} onChange={setStart} invalid={!!errors.startTime} />
             </Field>
             <Field label="終了" error={errors.endTime} htmlFor="pf-end">
-              <input id="pf-end" type="time" className="input" value={d.endTime} onChange={(e) => set('endTime', e.target.value)} />
+              <TimeField id="pf-end" title="終了時刻" value={d.endTime} defaultValue={toMinutes(d.startTime) !== null ? fromMinutes(toMinutes(d.startTime)! + (duration ?? 60)) : undefined} onChange={(v) => set('endTime', v)} invalid={!!errors.endTime} />
             </Field>
-            <Field label="所要(分)" error={errors.duration} hint={spanText} htmlFor="pf-dur">
-              <input id="pf-dur" className="input" inputMode="numeric" value={duration} placeholder={spanText ? '自動' : '60'} onChange={(e) => { setDuration(e.target.value); setDirty(true); }} />
-            </Field>
+          </div>
+          <Field label="所要時間" error={errors.duration} htmlFor="pf-dur">
+            <DurationStepper id="pf-dur" value={span ?? duration} onChange={setSpan} max={span !== null ? 1435 : 2880} note={span !== null ? '終了時刻も一緒に変わります' : toMinutes(d.startTime) !== null && duration ? `${fromMinutes(toMinutes(d.startTime)! + duration)} まで` : undefined} />
+          </Field>
+          <div className="field">
+            <span className="field-label">ワンタップで日時をずらす</span>
+            <div className="shift-chips" role="group" aria-label="日時をずらす">
+              <button type="button" className="chip" disabled={!canShift(-15)} onClick={() => shift(-15, '15分前')}>15分前</button>
+              <button type="button" className="chip" disabled={!canShift(30)} onClick={() => shift(30, '30分後')}>30分後</button>
+              <button type="button" className="chip" disabled={!canShift(60)} onClick={() => shift(60, '1時間後')}>1時間後</button>
+              <button type="button" className="chip" disabled={!canShift(-1440)} onClick={() => shift(-1440, '前日')}>前日</button>
+              <button type="button" className="chip" disabled={!canShift(1440)} onClick={() => shift(1440, '翌日')}>翌日</button>
+            </div>
+            {shiftNote && <div className="field-hint" aria-live="polite">{shiftNote}</div>}
+            {plan && (plan.date !== d.date || plan.startTime !== d.startTime) && (
+              <div className="field-hint">
+                保存前: {fmtDate(plan.date)} {plan.startTime || ''}
+                {plan.date !== d.date ? `（${deltaLabel(diffDays(plan.date, d.date) * 1440)}）` : ''}
+              </div>
+            )}
           </div>
           <PlaceField value={{ address: d.address, lat: d.lat, lng: d.lng }} title={d.title} near={trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null} onChange={(v) => { setD((x) => ({ ...x, ...v })); setDirty(true); }} onPicked={(p) => { if (!d.title.trim()) set('title', p.name); }} />
           <Field label="メモ" htmlFor="pf-memo">

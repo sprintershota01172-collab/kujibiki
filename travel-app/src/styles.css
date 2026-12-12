@@ -778,12 +778,6 @@ input.check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
   .trip-layout .tabbar a.on.also svg { color: inherit; }
 }
 
-/* 時刻入力の行: 狭い端末でも値が欠けないように */
-.row-time { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); }
-.row-time input[type='time'].input { padding-left: 10px; padding-right: 8px; }
-@media (max-width: 400px) {
-  .row-time input[type='time'].input::-webkit-calendar-picker-indicator { display: none; }
-}
 @media (max-width: 380px) {
   .type-grid { gap: 5px; }
   .type-grid button { font-size: 10px; letter-spacing: -0.04em; padding: 8px 1px; }
@@ -803,4 +797,128 @@ input.check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 @media (max-width: 380px) {
   .menu-grid button { font-size: 11px; letter-spacing: -0.03em; white-space: nowrap; }
   .grid3 > .btn.small { font-size: 12px; gap: 4px; }
+}
+
+/* ===== 日時ピッカー（ホイール・カレンダー） ===== */
+.dt-field { display: flex; align-items: center; gap: 9px; text-align: left; cursor: pointer; font-size: 16px; min-height: 48px; }
+.dt-field > svg { width: 17px; height: 17px; color: var(--text3); flex: none; }
+.dt-field .dt-val { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.dt-field .dt-val .num { font-size: 17px; font-weight: 600; letter-spacing: 0.01em; }
+.dt-field .dt-caret { width: 14px; height: 14px; }
+.dt-field:active:not(:disabled) { background: var(--fill); }
+.dt-field:disabled { opacity: 0.55; }
+.dt-field.changed { animation: dtFlash 0.7s var(--ease); }
+@keyframes dtFlash { 0% { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft); background: var(--accent-soft); } 100% { box-shadow: inset 0 0 0 1px var(--line); } }
+.dt-ph { color: var(--text3); font-weight: 400; }
+.ic-up { transform: rotate(-90deg); }
+
+.picker-sheet .sheet-body { padding-top: 10px; }
+.dt-sheet { display: flex; flex-direction: column; gap: 12px; }
+.dt-big { text-align: center; font-size: 46px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; padding-top: 4px; }
+.dt-big .dt-colon { opacity: 0.45; margin: 0 2px; position: relative; top: -0.06em; }
+.dt-big.date { font-size: 28px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.dt-big.date small { font-size: 13px; font-weight: 500; color: var(--text2); letter-spacing: 0; }
+.dt-diff { text-align: center; font-size: 13px; color: var(--text2); min-height: 20px; margin-top: -6px; }
+.dt-diff b { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.dt-delta { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
+.dt-quick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.dt-quick .chip { min-height: 40px; padding: 0 13px; font-size: 13.5px; }
+.dt-quick .chip:disabled { opacity: 0.35; }
+.dt-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex-basis: 100%; padding: 2px 0; }
+.dt-chips::-webkit-scrollbar { display: none; }
+.dt-clear { align-self: center; }
+
+/* ホイール */
+.wheels { display: flex; align-items: center; justify-content: center; gap: 4px; user-select: none; -webkit-user-select: none; }
+.wheel-col { display: flex; flex-direction: column; align-items: stretch; width: 128px; }
+.wheel-colon { font-size: 30px; font-weight: 600; color: var(--text3); padding: 0 2px; }
+.wheel-step { height: 40px; display: grid; place-items: center; color: var(--text2); border-radius: var(--r-md); }
+.wheel-step svg { width: 22px; height: 22px; }
+.wheel-step:active { background: var(--fill); color: var(--text); }
+.wheel-wrap { position: relative; height: 220px; }
+.wheel-band { position: absolute; left: 0; right: 0; top: 88px; height: 44px; border-radius: var(--r-md); background: var(--fill); pointer-events: none; }
+.wheel {
+  position: relative; height: 220px; overflow-y: scroll; scroll-snap-type: y mandatory; overscroll-behavior: contain;
+  padding: 88px 0; scrollbar-width: none; touch-action: pan-y; outline: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.25) 14%, #000 40%, #000 60%, rgba(0, 0, 0, 0.25) 86%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.25) 14%, #000 40%, #000 60%, rgba(0, 0, 0, 0.25) 86%, transparent 100%);
+}
+.wheel::-webkit-scrollbar { display: none; }
+.wheel:focus-visible + .wheel-unit, .wheel:focus-visible { box-shadow: none; }
+.wheel-wrap:has(.wheel:focus-visible) .wheel-band { box-shadow: inset 0 0 0 2px var(--accent); }
+.wheel-item {
+  height: 44px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; scroll-snap-stop: normal;
+  font-size: 21px; font-weight: 500; color: var(--text3); font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: color 0.12s, transform 0.12s; padding-right: 22px;
+}
+.wheel-item.near { color: var(--text2); }
+.wheel-item.on { color: var(--text); font-size: 25px; font-weight: 600; }
+.wheel-unit { position: absolute; right: 14px; top: 88px; height: 44px; display: flex; align-items: center; font-size: 13px; font-weight: 600; color: var(--text2); pointer-events: none; }
+
+/* カレンダー */
+.cal-head { display: flex; align-items: center; gap: 2px; }
+.cal-nav { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-md); color: var(--text); }
+.cal-nav svg { width: 20px; height: 20px; }
+.cal-nav:active { background: var(--fill); }
+.cal-title { flex: 1; text-align: center; font-size: 16px; font-weight: 600; }
+.cal-today { min-height: 36px; margin-left: 4px; }
+.cal-dow { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11.5px; font-weight: 600; color: var(--text3); margin-bottom: -6px; }
+.cal-dow .sun { color: var(--danger); opacity: 0.8; }
+.cal-dow .sat { color: var(--accent); opacity: 0.8; }
+.cal-swipe { touch-action: pan-y; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; transition: transform 0.25s var(--ease-out), opacity 0.25s; }
+.cal-grid.in-next { animation: calInNext 0.28s var(--ease-out); }
+.cal-grid.in-prev { animation: calInPrev 0.28s var(--ease-out); }
+@keyframes calInNext { from { transform: translateX(28%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes calInPrev { from { transform: translateX(-28%); opacity: 0; } to { transform: none; opacity: 1; } }
+.cal-day { position: relative; height: 44px; display: grid; place-items: center; font-size: 15.5px; font-weight: 500; color: var(--text); }
+.cal-day span { position: relative; z-index: 1; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; transition: background 0.15s, color 0.15s, transform 0.15s; }
+.cal-day.sun { color: var(--danger); }
+.cal-day.sat { color: var(--accent); }
+.cal-day.out { color: var(--text3); opacity: 0.55; }
+.cal-day.range::before { content: ''; position: absolute; left: 0; right: 0; top: 4px; bottom: 4px; background: var(--accent-soft); }
+.cal-day.range.r-start::before { left: 50%; margin-left: -19px; border-radius: 19px 0 0 19px; }
+.cal-day.range.r-end::before { right: 50%; margin-right: -19px; border-radius: 0 19px 19px 0; }
+.cal-day.range.r-start.r-end::before { border-radius: 19px; }
+.cal-day.today span { box-shadow: inset 0 0 0 1.5px var(--line-strong); font-weight: 700; }
+.cal-day:active:not(:disabled) span { background: var(--fill); transform: scale(0.94); }
+.cal-day.sel span { background: var(--ink); color: var(--on-ink); font-weight: 700; box-shadow: none; }
+.cal-day:disabled { opacity: 0.25; }
+
+/* 所要時間ステッパー */
+.stepper { display: flex; align-items: center; gap: 8px; min-height: 48px; border-radius: var(--r-md); background: var(--fill2); box-shadow: inset 0 0 0 1px var(--line); padding: 2px; }
+.stepper-btn { width: 52px; height: 44px; display: grid; place-items: center; border-radius: var(--r-sm); color: var(--text); flex: none; }
+.stepper-btn svg { width: 20px; height: 20px; }
+.stepper-btn:active:not(:disabled) { background: var(--fill); }
+.stepper-val { flex: 1; text-align: center; display: flex; flex-direction: column; line-height: 1.25; }
+.stepper-val b { font-size: 16px; font-weight: 600; }
+.stepper-val small { font-size: 11.5px; color: var(--text2); }
+.shift-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--gutter) * -1); padding: 2px var(--gutter); }
+.shift-chips::-webkit-scrollbar { display: none; }
+.shift-chips .chip { min-height: 38px; }
+.shift-chips .chip:disabled { opacity: 0.35; }
+@media (max-width: 380px) {
+  .dt-big { font-size: 40px; }
+  .wheel-col { width: 112px; }
+  .cal-day { height: 40px; }
+  .cal-day span { width: 34px; height: 34px; }
+}
+@media (max-width: 400px) {
+  .row2 .dt-field { gap: 7px; padding-left: 11px; padding-right: 10px; }
+  .row2 .dt-field .dt-caret { display: none; }
+  .row2 .dt-field > svg:first-child { display: none; }
+  .row2 .dt-field .dt-val { font-size: 15px; }
+}
+/* 画面の低い端末（iPhone SE など）: 設定ボタンまでスクロールせずに届くよう詰める */
+@media (max-height: 760px) {
+  .dt-sheet { gap: 9px; }
+  .dt-big { font-size: 38px; }
+  .dt-big.date { font-size: 24px; }
+  .wheel-step { height: 30px; }
+  .dt-quick { flex-wrap: nowrap; }
+  .dt-quick > .chip { flex: 1 1 0; padding: 0 4px; justify-content: center; min-width: 0; min-height: 38px; font-size: 13px; }
+  .dt-quick > .chip svg { display: none; }
+  .dt-quick:has(.dt-chips) { flex-wrap: wrap; }
+  .cal-day { height: 40px; }
+  .cal-day span { width: 34px; height: 34px; }
 }

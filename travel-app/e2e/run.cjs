@@ -63,6 +63,74 @@ async function mockApis(ctx) {
   await ctx.route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64') }));
 }
 
+// ===== 日時ピッカーの操作（文字入力ではなく、タップ・スワイプで設定する） =====
+const norm = (t) => String(t || '').replace(/\s+/g, '');
+async function readDb(page, store) {
+  return page.evaluate((st) => new Promise((res, rej) => {
+    const r = indexedDB.open('tabiori');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => { const q = r.result.transaction(st).objectStore(st).getAll(); q.onsuccess = () => { res(q.result); r.result.close(); }; };
+  }), store);
+}
+async function waitAttr(loc, name, value, ms = 3000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if ((await loc.getAttribute(name)) === String(value)) return true;
+    await new Promise((r) => setTimeout(r, 60));
+  }
+  return false;
+}
+/** 指で縦/横にスワイプ（CDP のタッチイベント。ブラウザ本来のスクロール・ポインター処理が動く） */
+async function touchSwipe(cdp, page, loc, dx, dy, steps = 12) {
+  const b = await loc.boundingBox();
+  const x = b.x + b.width / 2 - dx / 2;
+  const y = b.y + b.height / 2 - dy / 2;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / steps, y: y + (dy * i) / steps }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+async function pickDate(page, sel, isoDate) {
+  await page.locator(sel).click();
+  const sh = page.locator('.picker-sheet');
+  await sh.waitFor();
+  const [ty, tm] = isoDate.split('-').map(Number);
+  for (let i = 0; i < 24; i++) {
+    const m = (await sh.locator('.cal-title').innerText()).match(/(\d+)年(\d+)月/);
+    const diff = (ty - Number(m[1])) * 12 + (tm - Number(m[2]));
+    if (!diff) break;
+    await sh.getByRole('button', { name: diff > 0 ? '次の月' : '前の月' }).click();
+  }
+  await sh.locator(`.cal-day[data-date="${isoDate}"]:not(.out)`).click();
+  await sh.locator('.dt-done').click();
+  await sh.waitFor({ state: 'detached' });
+}
+/** ホイールを回して時刻を合わせる（マウスホイール＝トラックパッドのスクロール） */
+async function pickTime(page, sel, hhmm) {
+  await page.locator(sel).click();
+  const sh = page.locator('.picker-sheet');
+  await sh.waitFor();
+  await page.waitForTimeout(400);
+  const [h, m] = hhmm.split(':').map(Number);
+  for (const [name, target, count] of [['時', h, 24], ['分', m, 60]]) {
+    const w = sh.getByRole('spinbutton', { name, exact: true });
+    for (let tries = 0; tries < 3; tries++) {
+      const cur = Number(await w.getAttribute('aria-valuenow'));
+      if (cur === target) break;
+      let diff = (target - cur + count) % count;
+      if (diff > count / 2) diff -= count;
+      const b = await w.boundingBox();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await page.mouse.wheel(0, diff * 44);
+      await waitAttr(w, 'aria-valuenow', target, 2500);
+    }
+  }
+  await sh.locator('.dt-done').click();
+  await sh.waitFor({ state: 'detached' });
+}
+
 const results = [];
 function check(name, ok, detail = '') {
   results.push({ name, ok, detail });
@@ -96,8 +164,9 @@ function check(name, ok, detail = '') {
     const tz = await page.locator('#tf-tz').inputValue();
     check('都市検索でタイムゾーンを自動設定', tz === 'Asia/Taipei', tz);
     check('都市検索で現地通貨を自動設定', (await page.locator('#tf-local').inputValue()) === 'TWD');
-    await page.locator('#tf-start').fill(addDays(-1));
-    await page.locator('#tf-end').fill(addDays(2));
+    await pickDate(page, '#tf-start', addDays(-1));
+    await pickDate(page, '#tf-end', addDays(2));
+    check('日付: カレンダーのタップで出発日・帰宅日を設定', (await page.locator('#tf-start').getAttribute('data-value')) === addDays(-1) && (await page.locator('#tf-end').getAttribute('data-value')) === addDays(2));
     await page.locator('#tf-budget').fill('150000');
     await page.getByPlaceholder('同行者の名前を追加').fill('ゆき');
     await page.getByRole('button', { name: '追加', exact: true }).click();
@@ -115,8 +184,10 @@ function check(name, ok, detail = '') {
     const addPlan = async (title, s, e, coords) => {
       await page.getByRole('button', { name: '予定を追加' }).last().click();
       await page.locator('#pf-title').fill(title);
-      await page.locator('#pf-start').fill(s);
-      await page.locator('#pf-end').fill(e);
+      await page.locator('#pf-title').blur(); // 名前の候補リストを閉じてからタップ
+      await page.waitForTimeout(150);
+      await pickTime(page, '#pf-start', s);
+      await pickTime(page, '#pf-end', e);
       if (coords) await page.locator('.place-input input').fill(coords);
       await page.locator('.sheet-head').getByRole('button', { name: '追加' }).click();
       await page.locator('.sheet').waitFor({ state: 'detached' });
@@ -190,11 +261,110 @@ function check(name, ok, detail = '') {
     check('座標からの移動時間を表示', await page.locator('.seg-line').first().isVisible().catch(() => false));
     await shot('04-schedule');
 
+    // 3f. 日時ピッカー: スワイプ・タップで日時を変え、保存すると DB に反映される
+    await page.getByText('故宮博物院').first().click();
+    await page.locator('#pf-start').click();
+    const ps = page.locator('.picker-sheet');
+    await ps.waitFor();
+    await page.waitForTimeout(450);
+    const big = async () => norm(await ps.getByTestId('time-big').innerText());
+    check('時刻: 選択中の時刻を大きく表示', (await big()) === '10:00', await big());
+    const mw = ps.getByRole('spinbutton', { name: '分', exact: true });
+    const hw = ps.getByRole('spinbutton', { name: '時', exact: true });
+    await touchSwipe(cdp, page, mw, 0, -132); // 指で上へ 3目盛り
+    await waitAttr(mw, 'aria-valuenow', 3);
+    check('時刻: 分ホイールを指でスワイプすると1分単位で変わる', (await big()) === '10:03', await big());
+    await touchSwipe(cdp, page, hw, 0, 88); // 時ホイールを下へ 2目盛り（分は変わらない）
+    await waitAttr(hw, 'aria-valuenow', 8);
+    check('時刻: 時ホイールは分と独立して動く', (await big()) === '08:03', await big());
+    await ps.locator('.wheel-col').first().locator('.wheel-item.near').last().click(); // 中央の1つ下の数字をタップ
+    await waitAttr(hw, 'aria-valuenow', 9);
+    check('時刻: ホイールの数字をタップして選べる', (await big()) === '09:03', await big());
+    for (let i = 0; i < 3; i++) await ps.getByRole('button', { name: '分を1つ減らす' }).click();
+    await ps.getByRole('button', { name: '時を1つ増やす' }).click();
+    await waitAttr(mw, 'aria-valuenow', 0);
+    await waitAttr(hw, 'aria-valuenow', 10);
+    check('時刻: ▲▼ボタンのタップで増減できる', (await big()) === '10:00', await big());
+    await ps.getByRole('button', { name: '+1時間' }).click();
+    await ps.getByRole('button', { name: '+30分' }).click();
+    await ps.getByRole('button', { name: '−15分' }).click();
+    await waitAttr(mw, 'aria-valuenow', 15);
+    const diffText = norm(await ps.locator('.dt-diff').innerText());
+    check('時刻: クイックボタン（+1時間・+30分・−15分）とホイールが連動', (await big()) === '11:15' && (await hw.getAttribute('aria-valuenow')) === '11', await big());
+    check('時刻: 変更前との差を表示', diffText.includes('変更前10:00') && diffText.includes('+1時間15分'), diffText);
+    await shot('04b-time-picker');
+    await ps.locator('.dt-done').click();
+    await ps.waitFor({ state: 'detached' });
+    check('時刻: 設定で反映され、終了時刻も間隔（2時間）を保って動く', norm(await page.locator('#pf-start').innerText()) === '11:15' && norm(await page.locator('#pf-end').innerText()) === '13:15', `${norm(await page.locator('#pf-start').innerText())}-${norm(await page.locator('#pf-end').innerText())}`);
+    // キャンセルでは変わらない
+    await page.locator('#pf-end').click();
+    await ps.waitFor();
+    await ps.getByRole('button', { name: '+1時間' }).click();
+    await ps.locator('.sheet-head').getByRole('button', { name: 'キャンセル' }).click();
+    await ps.waitFor({ state: 'detached' });
+    check('時刻: キャンセルすると値は変わらない', norm(await page.locator('#pf-end').innerText()) === '13:15');
+    check('時刻: 子シートを閉じても予定の編集画面は開いたまま', await page.locator('#pf-title').isVisible());
+    // 所要時間ステッパー（終了時刻があるときは終了が動く）
+    await page.getByRole('button', { name: '所要時間を15分長く' }).click();
+    check('所要時間: ＋で15分延び、終了時刻に反映', norm(await page.locator('#pf-end').innerText()) === '13:30' && norm(await page.locator('#pf-dur').innerText()).includes('2時間15分'));
+    await page.getByRole('button', { name: '所要時間を15分短く' }).click();
+    // ワンタップで日時をずらす
+    await page.getByRole('button', { name: '30分後', exact: true }).click();
+    check('ワンタップ: 30分後で開始・終了がまとめて動く', norm(await page.locator('#pf-start').innerText()) === '11:45' && norm(await page.locator('#pf-end').innerText()) === '13:45');
+    await page.getByRole('button', { name: '15分前', exact: true }).click();
+    await page.getByRole('button', { name: '1時間後', exact: true }).click();
+    check('ワンタップ: 15分前・1時間後', norm(await page.locator('#pf-start').innerText()) === '12:30');
+    const day0 = await page.locator('#pf-date').getAttribute('data-value');
+    await page.getByRole('button', { name: '翌日', exact: true }).click();
+    const day1 = await page.locator('#pf-date').getAttribute('data-value');
+    await page.getByRole('button', { name: '前日', exact: true }).click();
+    const day2 = await page.locator('#pf-date').getAttribute('data-value');
+    const nextDay = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    check('ワンタップ: 翌日・前日で日付が動く', day1 === nextDay(day0, 1) && day2 === day0, `${day0} → ${day1} → ${day2}`);
+    // カレンダー: 左右スワイプで月移動、前/次の月ボタン、今日、日付タップ
+    await page.locator('#pf-date').click();
+    await ps.waitFor();
+    await page.waitForTimeout(450); // シートが開くアニメーションの完了を待つ
+    const title0 = await ps.locator('.cal-title').innerText();
+    await touchSwipe(cdp, page, ps.locator('.cal-swipe'), -160, 6);
+    await page.waitForTimeout(350);
+    const title1 = await ps.locator('.cal-title').innerText();
+    await touchSwipe(cdp, page, ps.locator('.cal-swipe'), 160, -4);
+    await page.waitForTimeout(350);
+    const title2 = await ps.locator('.cal-title').innerText();
+    check('日付: 左右スワイプで月を移動', title1 !== title0 && title2 === title0, `${title0} → ${title1} → ${title2}`);
+    await ps.getByRole('button', { name: '次の月' }).click();
+    const title3 = await ps.locator('.cal-title').innerText();
+    await ps.getByRole('button', { name: '前の月' }).click();
+    check('日付: 前の月・次の月ボタン', title3 === title1 && (await ps.locator('.cal-title').innerText()) === title0);
+    await ps.getByRole('button', { name: '次の月' }).click();
+    await ps.getByRole('button', { name: '今日', exact: true }).click();
+    const todayJa = `${today.getMonth() + 1}月${today.getDate()}日`;
+    check('日付: 「今日」をワンタップで選択（月も戻る）', norm(await ps.getByTestId('date-big').innerText()).includes(todayJa) && (await ps.locator('.cal-title').innerText()) === `${today.getFullYear()}年${today.getMonth() + 1}月`);
+    const outside = ps.locator(`.cal-day[data-date="${addDays(-3)}"]`);
+    if (await outside.count()) check('日付: 旅行期間外の日は選べない', await outside.first().isDisabled());
+    const target = addDays(2);
+    await ps.locator(`.cal-day[data-date="${target}"]`).first().click();
+    check('日付: タップした日が選択表示になる', (await ps.locator(`.cal-day.sel[data-date="${target}"]`).count()) === 1);
+    await shot('04c-date-picker');
+    await ps.locator('.dt-done').click();
+    await ps.waitFor({ state: 'detached' });
+    check('日付: 設定で予定の日付に反映', (await page.locator('#pf-date').getAttribute('data-value')) === target && norm(await page.locator('#pf-date').innerText()).startsWith('4日目'));
+    await page.locator('.sheet-head').getByRole('button', { name: '保存' }).click();
+    await page.locator('.sheet').waitFor({ state: 'detached' });
+    const saved = (await readDb(page, 'plans')).find((p) => p.title === '故宮博物院' && !p.deletedAt);
+    check('保存: 日時の変更がデータベースに保存される', !!saved && saved.date === target && saved.startTime === '12:30' && saved.endTime === '14:30' && saved.durationMin === 120, saved ? `${saved.date} ${saved.startTime}-${saved.endTime} (${saved.durationMin}分)` : 'なし');
+    await page.reload();
+    await page.getByText('台北101').first().waitFor({ timeout: 5000 }).catch(() => {});
+    const again = (await readDb(page, 'plans')).find((p) => p.title === '故宮博物院' && !p.deletedAt);
+    check('保存: 再読み込み後も変更後の日時が残る', !!again && again.date === target && again.startTime === '12:30');
+
     // 4. 支出（TWD → JPY 換算）
     await page.goto(`${base}#/t/${tripId}/budget`);
     await page.getByRole('button', { name: '支出を追加' }).last().click();
     await page.locator('#ef-amt').fill('500');
     await page.locator('#ef-title').fill('小籠包');
+    await pickDate(page, '#ef-date', addDays(1));
     // テスト用レート: 1 JPY = 0.21 TWD → 500 TWD ≈ 2,381円
     await page.getByText(/2,381/).first().waitFor({ timeout: 5000 }).catch(() => {});
     await shot('05-expense-form');
@@ -203,6 +373,22 @@ function check(name, ok, detail = '') {
     const body = await page.locator('body').innerText();
     check('支出を外貨で登録し円換算', /2,381/.test(body) && /147,619/.test(body) && body.includes('小籠包'), (body.match(/[¥￥]\s?[\d,]+/g) || []).slice(0, 4).join(' '));
     await shot('06-budget');
+    const exp = (await readDb(page, 'expenses')).find((x) => x.title === '小籠包');
+    check('支出: カレンダーで選んだ日付が保存される', !!exp && exp.date === addDays(1), exp && exp.date);
+
+    // 4b. ホテル: チェックイン日をタップ → チェックアウトが翌日に自動調整、時刻はホイール
+    await page.goto(`${base}#/t/${tripId}/bookings`);
+    await page.locator('.fab').click();
+    await page.locator('.sheet').getByRole('button', { name: /ホテル/ }).click();
+    await page.locator('#hf-name').fill('テストホテル');
+    await pickDate(page, '#hf-cid', addDays(2));
+    check('ホテル: チェックイン日を選ぶとチェックアウトが翌日に自動調整', (await page.locator('#hf-cod').getAttribute('data-value')) === addDays(3));
+    await pickTime(page, '#hf-cit', '16:30');
+    await pickTime(page, '#hf-cot', '10:45');
+    await page.locator('.sheet-head').getByRole('button', { name: '保存' }).click();
+    await page.locator('.sheet').waitFor({ state: 'detached' });
+    const hotel = (await readDb(page, 'hotels')).find((x) => x.name === 'テストホテル');
+    check('ホテル: 日付・時刻がデータベースに保存される', !!hotel && hotel.checkInDate === addDays(2) && hotel.checkOutDate === addDays(3) && hotel.checkInTime === '16:30' && hotel.checkOutTime === '10:45', hotel ? `${hotel.checkInDate} ${hotel.checkInTime} → ${hotel.checkOutDate} ${hotel.checkOutTime}` : 'なし');
 
     // 5. 持ち物
     await page.goto(`${base}#/t/${tripId}/packing`);

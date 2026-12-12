@@ -13,6 +13,7 @@ import { useTripRows } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 import { useRoute } from '../ui/router';
 import { Sheet } from '../ui/Sheet';
+import { DateField } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
 import { SyncBadge, TripHeader, useTripCtx } from './TripShell';
 
@@ -137,7 +138,9 @@ function TaskList() {
         <form className="card form" onSubmit={add}>
           <input className="input" placeholder="やることを追加（例: ESTAを申請）" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} aria-label="やること" />
           <div className="hstack">
-            <input type="date" className="input" value={due} onChange={(e) => setDue(e.target.value)} aria-label="期限" style={{ flex: 1 }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <DateField id="task-due" title="期限" placeholder="期限なし" value={due} allowClear max={isValidDate(trip.endDate) ? trip.endDate : undefined} defaultValue={isValidDate(trip.startDate) ? addDays(trip.startDate, -7) : undefined} range={isValidDate(trip.startDate) ? { start: trip.startDate, end: trip.endDate } : undefined} onChange={setDue} />
+            </div>
             <button className="btn small" type="submit" disabled={!title.trim()} style={{ minHeight: 46 }}>追加</button>
           </div>
         </form>
