@@ -183,6 +183,37 @@ export function StayLine({ h, label, onOpen }: { h: Hotel; label?: string; onOpe
   );
 }
 
+/** フライトを1行で（概要・ホーム用）: 「TSA 12:40 → HND 16:35」＋「復路 · 12/14(月) · EVA航空 BR192」 */
+export function FlightLine({ f, label, onOpen }: { f: Flight; label?: string; onOpen: () => void }) {
+  const t = flightTiming(f);
+  const name = [f.airline, f.flightNo].filter(Boolean).join(' ') || 'フライト';
+  const d = mdw(f.depDate);
+  const from = f.fromCode || f.fromName || '—';
+  const to = f.toCode || f.toName || '—';
+  return (
+    <button className="stay-line flight-line" onClick={onOpen} aria-label={`${label ? `${label} ` : ''}${name} ${from}から${to}の予約を開く`}>
+      <span className="glyph" aria-hidden="true">
+        <Icon name="plane" />
+      </span>
+      <span className="grow">
+        <b className="nm">
+          {from} <span className="tm">{f.depTime || '--:--'}</span>
+          <span className="arrow" aria-hidden="true">→</span>
+          {to} <span className="tm">{f.arrTime || '--:--'}</span>
+          {t.dayShift !== 0 && <sup>{t.dayShift > 0 ? `+${t.dayShift}` : t.dayShift}</sup>}
+        </b>
+        <span className="dt">
+          {[label, d ? `${d.md}(${d.wd})` : '', name].filter(Boolean).join(' · ')}
+          {!f.bookingRef && <span className="warn"> · 予約番号 未登録</span>}
+        </span>
+      </span>
+      <span className="chev" aria-hidden="true">
+        <Icon name="chev" size={15} />
+      </span>
+    </button>
+  );
+}
+
 /** 搭乗券風のフライト表示 */
 export function FlightTicket({ f, label, onOpen, compact = false }: { f: Flight; label?: string; onOpen?: () => void; compact?: boolean }) {
   const t = flightTiming(f);

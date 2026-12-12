@@ -250,6 +250,8 @@ export default function Packing() {
   const [tab, setTab] = useState<'items' | 'tasks' | 'souvenir'>(qt === 'tasks' || qt === 'souvenir' ? qt : 'items');
   const [who, setWho] = useState<string>('all');
   const [hideDone, setHideDone] = useState(false);
+  // 全部チェック済みのカテゴリは1行に畳む（タップで開く）
+  const [opened, setOpened] = useState<Set<string>>(() => new Set());
   const [name, setName] = useState('');
   const [cat, setCat] = useState<PackingCategory>('other');
   const [suggest, setSuggest] = useState(false);
@@ -328,10 +330,31 @@ export default function Packing() {
                 <button className="text-btn" onClick={() => setHideDone(!hideDone)}>{hideDone ? '完了済みも表示' : '完了済みを隠す'}</button>
                 {!readOnly && <button className="text-btn" onClick={() => setSuggest(true)}><Icon name="sparkle" /> おすすめを追加</button>}
               </div>
-              {groups.map(({ c, list }) => (
+              {groups.map(({ c, list }) => {
+                const allDone = list.every((i) => i.checked);
+                const folded = allDone && !opened.has(c);
+                return (
                 <div key={c}>
-                  <div className="list-header"><Icon name={PACKING_LABEL[c].icon} />{PACKING_LABEL[c].label}<span className="faint tnum" style={{ marginLeft: 'auto', fontWeight: 500 }}>{list.filter((i) => i.checked).length}/{list.length}</span></div>
-                  <div className="list">
+                  {allDone ? (
+                    <button
+                      className="list-header fold"
+                      aria-expanded={!folded}
+                      onClick={() => setOpened((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(c)) next.delete(c);
+                        else next.add(c);
+                        return next;
+                      })}
+                    >
+                      <Icon name={PACKING_LABEL[c].icon} />{PACKING_LABEL[c].label}
+                      <span className="badge ok" style={{ marginLeft: 8 }}>完了</span>
+                      <span className="faint tnum" style={{ marginLeft: 'auto', fontWeight: 500 }}>{list.length}/{list.length}</span>
+                      <span className={`chev${folded ? '' : ' open'}`} aria-hidden="true"><Icon name="chev" size={14} /></span>
+                    </button>
+                  ) : (
+                    <div className="list-header"><Icon name={PACKING_LABEL[c].icon} />{PACKING_LABEL[c].label}<span className="faint tnum" style={{ marginLeft: 'auto', fontWeight: 500 }}>{list.filter((i) => i.checked).length}/{list.length}</span></div>
+                  )}
+                  {!folded && <div className="list">
                     {list.map((i) => (
                       <div key={i.id} className="row tight">
                         <button aria-label={`${i.name}を${i.checked ? '未チェック' : 'チェック'}にする`} aria-pressed={i.checked} disabled={readOnly} onClick={() => void updateRecord('packing', i.id, { checked: !i.checked })} style={{ minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', marginLeft: -8 }}>
@@ -345,9 +368,10 @@ export default function Packing() {
                         </button>
                       </div>
                     ))}
-                  </div>
+                  </div>}
                 </div>
-              ))}
+                );
+              })}
             </>
           )}
         </>
