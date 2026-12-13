@@ -47,6 +47,12 @@ function depthDir(from: string, to: string): Dir {
 
 type VTDocument = Document & { startViewTransition?: (cb: () => void | Promise<void>) => { finished: Promise<void> } };
 let running = false;
+let skipOnce = false;
+
+/** 次の画面切り替えだけアニメーションを省く（スワイプで戻るときは、指の動きがアニメーションの代わり） */
+export function skipNextTransition(on = true) {
+  skipOnce = on;
+}
 
 /**
  * 画面の切り替えを滑らかにする（View Transitions に対応したブラウザだけ。iOS 18 以降の Safari など）。
@@ -54,6 +60,12 @@ let running = false;
  * 切り替わった直後に中身が飛び込んでくる「ガタつき」を抑えられる。
  */
 function transition(dir: Dir, update: () => void) {
+  if (skipOnce) {
+    skipOnce = false;
+    update();
+    window.scrollTo(0, 0);
+    return;
+  }
   const doc = document as VTDocument;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (!doc.startViewTransition || reduce || running) {

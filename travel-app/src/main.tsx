@@ -11,6 +11,9 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
+// 画面の左端から右へスワイプして戻る（ホーム画面に追加したアプリなど、端末の戻るジェスチャがない場合）
+void import('./ui/swipeBack').then((m) => m.installSwipeBack());
+
 // 初めて開いた端末に一度だけ、ハワイのサンプル旅行を入れる（設定・ホームから削除でき、削除後は戻さない）
 void import('./lib/sample').then((m) => m.seedSampleOnce());
 

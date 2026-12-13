@@ -1783,3 +1783,6 @@ a, .link, .text-btn { color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
   .trip-card, .focus-card, .ov-day, .chip, .btn, .fab, .tabbar a { transition: none; }
 }
+/* 左端からスワイプして戻る（src/ui/swipeBack.ts） */
+.app.swiping { position: fixed; inset: 0; margin: 0 auto; overflow: hidden; z-index: 1; background: var(--bg); will-change: transform; box-shadow: -10px 0 30px rgba(0, 0, 0, 0.18); }
+.swipe-shade { position: fixed; inset: 0; z-index: 0; background: #000; opacity: 0.16; pointer-events: none; }
