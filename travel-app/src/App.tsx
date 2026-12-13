@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { lazyScreen, preloadScreens } from './ui/lazy';
 import { cloudEnabled } from './lib/config';
 import { getKV } from './lib/db';
@@ -38,6 +38,36 @@ function ReminderToasts() {
   return null;
 }
 
+/** 古い版のまま動いているときに、画面上部へ「新しい版があります」を出す */
+function UpdateBanner() {
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const on = () => setShow(true);
+    window.addEventListener('tabi-outdated', on);
+    return () => window.removeEventListener('tabi-outdated', on);
+  }, []);
+  if (!show) return null;
+  return (
+    <div className="update-banner" role="status">
+      <span>新しい版があります</span>
+      <button
+        className="btn small"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          void import('./lib/update').then(async (m) => m.forceUpdate(await m.latestBuild()));
+        }}
+      >
+        {busy ? '更新中…' : '更新する'}
+      </button>
+      <button className="icon-btn" aria-label="閉じる" onClick={() => setShow(false)}>
+        ×
+      </button>
+    </div>
+  );
+}
+
 export function App() {
   const { parts } = useRoute();
 
@@ -74,6 +104,7 @@ export function App() {
   return (
     <ToastProvider>
       <ReminderToasts />
+      <UpdateBanner />
       <div className="app">
         <Suspense fallback={<Loading />}>{screen}</Suspense>
       </div>

@@ -25,14 +25,14 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
             if (document.visibilityState !== 'visible' || !navigator.onLine || Date.now() - last < 60_000) return;
             last = Date.now();
             reg.update().catch(() => {});
-            void import('./lib/update').then((m) => m.autoUpdateIfOutdated());
+            void import('./lib/update').then((m) => m.checkForUpdate());
           });
         },
       }),
     )
     .catch(() => {});
   // 起動直後にも、公開中の最新版と違えば入れ替える（古い版のキャッシュが残り続けるのを防ぐ）
-  setTimeout(() => void import('./lib/update').then((m) => m.autoUpdateIfOutdated()), 1500);
+  setTimeout(() => void import('./lib/update').then((m) => m.checkForUpdate()), 1500);
 }
 
 // 保存領域をブラウザに消されにくくする（iOSではホーム画面追加時に有効）
