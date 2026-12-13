@@ -57,8 +57,8 @@ export default function Notifications() {
     try {
       const reg = await navigator.serviceWorker?.getRegistration();
       const opts = { body: 'タビからの通知はこのように表示されます', icon: 'icons/icon-192.png' };
-      if (reg) await reg.showNotification('🔔 テスト通知', opts);
-      else new Notification('🔔 テスト通知', opts);
+      if (reg) await reg.showNotification('テスト通知', opts);
+      else new Notification('テスト通知', opts);
     } catch (e) {
       toast.show(errorText(e), { kind: 'error' });
     }

@@ -296,7 +296,7 @@ export default function AppSettings() {
 
       <div className="section-title">このアプリについて</div>
       <div className="list">
-        <div className="row"><div className="grow label">タビ</div><span className="sub">v{APP_VERSION}（{BUILD_ID}）</span></div>
+        <div className="row"><div className="grow label">バージョン</div><span className="sub">v{APP_VERSION}（{BUILD_ID}）</span></div>
         <UpdateRow />
         <div className="row">
           <div className="grow sub">
