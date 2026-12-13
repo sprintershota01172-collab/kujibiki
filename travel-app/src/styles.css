@@ -1,54 +1,54 @@
 /* =========================================================
-   タビ デザインシステム v11 — "Clean"
+   タビ デザインシステム v12 — "Mono"
+   - 色: 白と黒（グレーの濃淡）だけ。エラー（予算超過・失敗）にだけ落ち着いた赤を使う
+   - 書体: Zen Maru Gothic（丸ゴシック・同梱）。太さ 400 本文 / 500 名前 / 700 見出し・数字
+   - アイコン: 端末の絵文字は使わず、線だけの白抜きアイコン（src/ui/Icon.tsx）を白黒で
    - 結論ファースト: いちばん大事な情報（いま・次・残り）を画面の最初に
-   - 色: メイン 1 色（ブルー）＋アクセント 1 色（オレンジ: 旅行中・今日だけ）＋状態色（完了・注意・エラー）
-   - 書体: 端末の標準書体（ヒラギノ角ゴ / SF）。太さ 400 本文 / 600 名前 / 700 見出し・数字
-   - 面: 白い面＋薄い境界線とごく弱い影。装飾のグラデーション・すりガラス・ばねの動きは使わない
    - タップ領域は 44px 以上。端の余白 16px
    ========================================================= */
 :root {
-  --bg: #f2f3f5;
-  --bg-top: #f2f3f5;
+  --bg: #f6f6f5;
+  --bg-top: #f6f6f5;
   --surface: #ffffff;
-  --surface-2: #e9ebef;
+  --surface-2: #ececea;
   --raised: #ffffff;
-  --navy: #111827;
-  --navy-2: #1f2937;
-  --navy-3: #374151;
-  --band: #1f2937;
+  --navy: #111111;
+  --navy-2: #1c1c1c;
+  --navy-3: #333333;
+  --band: #111111;
   --on-band: #ffffff;
-  --on-band-2: rgba(255, 255, 255, 0.72);
-  --fill: rgba(17, 24, 39, 0.05);
-  --fill2: rgba(17, 24, 39, 0.03);
-  --line: rgba(17, 24, 39, 0.08);
-  --line-strong: rgba(17, 24, 39, 0.16);
-  --text: #111827;
-  --text2: #4b5563;
-  --text3: #858c99;
-  --ink: #111827;
-  --ink-press: #1f2937;
+  --on-band-2: rgba(255, 255, 255, 0.7);
+  --fill: rgba(0, 0, 0, 0.05);
+  --fill2: rgba(0, 0, 0, 0.03);
+  --line: rgba(0, 0, 0, 0.09);
+  --line-strong: rgba(0, 0, 0, 0.2);
+  --text: #111111;
+  --text2: #555555;
+  --text3: #8c8c8c;
+  --ink: #111111;
+  --ink-press: #333333;
   --on-ink: #ffffff;
-  --accent: #2563eb;
-  --accent-press: #1d4ed8;
-  --accent-soft: rgba(37, 99, 235, 0.1);
-  --accent-fill: #2563eb;
+  --accent: #111111;
+  --accent-press: #333333;
+  --accent-soft: rgba(0, 0, 0, 0.06);
+  --accent-fill: #111111;
   --on-accent: #ffffff;
-  --beige: #eef1f5;
-  --terra: #ea580c;
-  --terra-soft: rgba(234, 88, 12, 0.1);
+  --beige: #efefed;
+  --terra: #111111;
+  --terra-soft: rgba(0, 0, 0, 0.06);
   --coral: var(--terra);
   --gold: var(--accent);
-  --gold-2: #60a5fa;
+  --gold-2: #555555;
   --gold-soft: var(--accent-soft);
-  --ok: #15803d;
-  --ok-soft: rgba(22, 163, 74, 0.1);
-  --warn: #b45309;
-  --warn-soft: rgba(217, 119, 6, 0.12);
-  --danger: #dc2626;
-  --danger-soft: rgba(220, 38, 38, 0.08);
-  --inverse: #111827;
+  --ok: #111111;
+  --ok-soft: rgba(0, 0, 0, 0.06);
+  --warn: #111111;
+  --warn-soft: rgba(0, 0, 0, 0.07);
+  --danger: #b42318;
+  --danger-soft: rgba(180, 35, 24, 0.08);
+  --inverse: #111111;
   --field: #ffffff;
-  --hero-grad: linear-gradient(#1f2937, #1f2937);
+  --hero-grad: linear-gradient(#111111, #111111);
   --bg2: var(--surface);
   --card: var(--surface);
   --sep: var(--line);
@@ -72,9 +72,9 @@
 
   --gutter: 16px;
   --gap-section: 20px;
-  --shadow: 0 0 0 1px rgba(17, 24, 39, 0.06), 0 1px 2px rgba(17, 24, 39, 0.04);
-  --shadow-raise: 0 0 0 1px rgba(17, 24, 39, 0.06), 0 4px 14px rgba(17, 24, 39, 0.07);
-  --shadow-pop: 0 0 0 1px rgba(17, 24, 39, 0.06), 0 16px 40px rgba(17, 24, 39, 0.18);
+  --shadow: 0 0 0 1px rgba(0, 0, 0, 0.07);
+  --shadow-raise: 0 0 0 1px rgba(0, 0, 0, 0.07), 0 4px 14px rgba(0, 0, 0, 0.06);
+  --shadow-pop: 0 0 0 1px rgba(0, 0, 0, 0.07), 0 16px 40px rgba(0, 0, 0, 0.16);
   --edge: 0 0 0 0 transparent;
   --glass: var(--surface);
   --glass-line: var(--line);
@@ -83,7 +83,7 @@
   --press: cubic-bezier(0.2, 0.8, 0.2, 1);
   --spring: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  --sans: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Meiryo', sans-serif;
+  --sans: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Meiryo', sans-serif;
   --font: var(--sans);
   --nav-h: 44px;
   --tabbar-h: 56px;
@@ -95,45 +95,46 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b0c0f;
-    --bg-top: #0b0c0f;
-    --surface: #16181d;
-    --surface-2: #20232a;
-    --raised: #1d2026;
-    --navy: #1f2937;
-    --band: #16181d;
-    --on-band: #f3f4f6;
-    --on-band-2: rgba(243, 244, 246, 0.66);
-    --fill: rgba(255, 255, 255, 0.06);
-    --fill2: rgba(255, 255, 255, 0.035);
-    --line: rgba(255, 255, 255, 0.08);
-    --line-strong: rgba(255, 255, 255, 0.16);
-    --text: #f3f4f6;
-    --text2: #a3a9b4;
-    --text3: #6f7682;
-    --ink: #f3f4f6;
-    --ink-press: #d1d5db;
-    --on-ink: #111827;
-    --accent: #60a5fa;
-    --accent-press: #3b82f6;
-    --accent-soft: rgba(96, 165, 250, 0.14);
-    --accent-fill: #3b82f6;
-    --beige: #1d2026;
-    --terra: #fb923c;
-    --terra-soft: rgba(251, 146, 60, 0.14);
-    --gold-2: #60a5fa;
-    --ok: #4ade80;
-    --ok-soft: rgba(74, 222, 128, 0.13);
-    --warn: #fbbf24;
-    --warn-soft: rgba(251, 191, 36, 0.13);
-    --danger: #f87171;
-    --danger-soft: rgba(248, 113, 113, 0.12);
-    --inverse: #f3f4f6;
-    --field: #16181d;
-    --hero-grad: linear-gradient(#1d2026, #1d2026);
-    --shadow: 0 0 0 1px rgba(255, 255, 255, 0.07);
-    --shadow-raise: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 8px 24px rgba(0, 0, 0, 0.4);
-    --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px rgba(0, 0, 0, 0.6);
+    --bg: #000000;
+    --bg-top: #000000;
+    --surface: #121212;
+    --surface-2: #1e1e1e;
+    --raised: #1a1a1a;
+    --navy: #1a1a1a;
+    --band: #121212;
+    --on-band: #f5f5f5;
+    --on-band-2: rgba(245, 245, 245, 0.66);
+    --fill: rgba(255, 255, 255, 0.07);
+    --fill2: rgba(255, 255, 255, 0.04);
+    --line: rgba(255, 255, 255, 0.1);
+    --line-strong: rgba(255, 255, 255, 0.22);
+    --text: #f5f5f5;
+    --text2: #a6a6a6;
+    --text3: #6e6e6e;
+    --ink: #f5f5f5;
+    --ink-press: #d4d4d4;
+    --on-ink: #111111;
+    --accent: #f5f5f5;
+    --accent-press: #d4d4d4;
+    --accent-soft: rgba(255, 255, 255, 0.09);
+    --accent-fill: #f5f5f5;
+    --on-accent: #111111;
+    --beige: #1a1a1a;
+    --terra: #f5f5f5;
+    --terra-soft: rgba(255, 255, 255, 0.09);
+    --gold-2: #a6a6a6;
+    --ok: #f5f5f5;
+    --ok-soft: rgba(255, 255, 255, 0.09);
+    --warn: #f5f5f5;
+    --warn-soft: rgba(255, 255, 255, 0.1);
+    --danger: #ff7a6e;
+    --danger-soft: rgba(255, 122, 110, 0.12);
+    --inverse: #f5f5f5;
+    --field: #121212;
+    --hero-grad: linear-gradient(#1a1a1a, #1a1a1a);
+    --shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --shadow-raise: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.5);
+    --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 16px 40px rgba(0, 0, 0, 0.7);
   }
 }
 
@@ -1707,3 +1708,47 @@ button.row:active, a.row:active { background: var(--fill2); }
 .trip-head-v11 { align-items: flex-start; }
 .trip-head-v11 .th-thumb { width: 56px; height: 56px; }
 @media (max-width: 389px) { .fact { padding: 9px 7px; } .fact .v { font-size: 15px; } .fact .k { font-size: 10px; } .trip-head-v11 h1 { font-size: 22px; } }
+
+/* =========================================================
+   v12 Mono — 白黒の仕上げ（v11 の部品の上に重ねる）
+   ========================================================= */
+body { font-family: var(--sans); font-feature-settings: 'palt' 1; letter-spacing: 0.01em; }
+/* 塗りの上の文字は「塗りの反対色」（ライト=黒地に白、ダーク=白地に黒） */
+.btn, .btn.gold, .fab, .chip.on, .glyph.solid, .status-pill.ongoing, .ov-day.on, .tl-item.now .tl-node, .it-row.tonight .it-node, .update-banner .btn.small { color: var(--on-accent); }
+.ov-day.on * { color: inherit !important; }
+.fab { box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.45); }
+.btn.secondary, .btn.ghost { color: var(--text); }
+.check.on { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.toggle input:checked + span { background: var(--accent-fill); }
+@media (prefers-color-scheme: dark) { .toggle span::after { background: #111; } .toggle input:not(:checked) + span::after { background: #8c8c8c; } }
+/* アイコン: 色の丸をやめ、線だけの白抜き（細い輪郭の円に黒い線画） */
+.glyph, .row-icon, .glyph.neutral, .glyph.move, .glyph.stay, .stay-line .glyph, .flight-line .glyph, .res-row .glyph, .res-row .glyph.flight, .res-row .glyph.stay { --c: var(--text); color: var(--text); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.glyph.solid { background: var(--accent-fill); box-shadow: none; }
+.glyph svg, .icon, svg.icon { stroke-width: 1.5; }
+/* 状態の印 */
+.status-pill { color: var(--text); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.status-pill.ongoing { background: var(--accent-fill); box-shadow: none; }
+.live-dot { background: currentColor; }
+.badge.warn, .badge.ok, .badge.info { color: var(--text); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.badge.danger { color: var(--danger); background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+.focus-todo, .focus-todo b { color: var(--text); }
+.progress > span { background: var(--text); }
+.progress.over > span { background: var(--danger); }
+/* 人のアイコンは白黒（同行者の色分けはしない） */
+.avatar { background: var(--text2) !important; color: var(--bg); }
+/* 地図: 番号の印・経路も白黒 */
+.marker-num { background: #111 !important; color: #fff; border-color: #fff; }
+.marker-hotel { background: #fff; color: #111; border-color: #111; }
+.marker-me { background: #111; box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.18); }
+/* 写真は白黒で統一（読み込みの色ぶれをなくす） */
+.focus-thumb, .th-thumb, .tc-thumb, .trip-card .thumb, .place-photo, .hero-photo, .cover-photo { filter: grayscale(1) contrast(1.05); }
+.toast { background: var(--inverse); color: var(--bg); }
+.toast button, .toast .text-btn { color: var(--bg); }
+.update-banner { background: var(--inverse); color: var(--bg); }
+.update-banner .icon-btn { color: var(--bg); }
+.update-banner .btn.small { background: var(--bg); color: var(--text); }
+.app-head { justify-content: flex-end; }
+a, .link, .text-btn { color: var(--text); }
+.text-btn { font-weight: 700; }
+.leaflet-tile-pane { filter: grayscale(1) contrast(1.02); }
+.leaflet-control-attribution svg { filter: grayscale(1); }
