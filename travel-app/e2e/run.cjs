@@ -776,6 +776,24 @@ function check(name, ok, detail = '') {
         await sp.locator('.ov-side .side-tile', { hasText: 'お金' }).click();
         await sp.waitForURL(/\/budget$/);
         check('概要: 右の「お金」からお金ページへ', sp.url().endsWith('/budget'));
+        // どのページからも右上の「…」でほかの機能へ直接移れる
+        const menuOk = [];
+        for (const k of ['schedule', 'map', 'bookings', 'budget', 'packing', 'docs', 'journal', 'spots', 'notify', 'share', 'ai']) {
+          await sp.goto(`${base}#/t/${tid}/${k}`);
+          const btn = sp.locator('.nav button[aria-label^="メニュー"]');
+          const ok = await btn.first().waitFor({ timeout: 4000 }).then(() => true).catch(() => false);
+          if (ok) await btn.first().click();
+          const opened = ok && (await sp.locator('.sheet').waitFor({ timeout: 3000 }).then(() => true).catch(() => false));
+          menuOk.push(`${k}:${(await btn.count())}${opened ? 'o' : 'x'}`);
+          await sp.keyboard.press('Escape');
+          await sp.locator('.sheet').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+        }
+        check('メニュー: 旅行内のすべてのページの右上に「…」が1つあり、押すと一覧が開く', menuOk.every((m) => m.endsWith(':1o')), menuOk.join(' '));
+        await sp.goto(`${base}#/t/${tid}/schedule`);
+        await sp.locator('.nav button[aria-label^="メニュー"]').click();
+        await sp.locator('.sheet').getByText('持ち物', { exact: false }).first().click();
+        await sp.waitForURL(/\/packing$/, { timeout: 4000 }).catch(() => {});
+        check('メニュー: 予定ページから直接「持ち物」へ移れる', sp.url().endsWith('/packing'), sp.url());
         const o = rects.overview;
         check('枠: 概要は予定の枠がいちばん大きい', o[2][1] > o[0][1] * 3 && o[2][1] > 300, `${o[2][1]}px`);
       }

@@ -22,7 +22,7 @@ import { errorText, useToast } from '../ui/toast';
 import { useDaySwipe } from '../ui/daySwipe';
 import { retimeAfterReorder, spanMinutes } from '../lib/datetime';
 import { PlanForm } from './PlanForm';
-import { SyncBadge, useTripCtx } from './TripShell';
+import { MoreButton, SyncBadge, useTripCtx } from './TripShell';
 
 type RowPos = { first: boolean; last: boolean };
 
@@ -347,7 +347,7 @@ export default function Schedule() {
   if (!days.length)
     return (
       <div className="screen">
-        <NavBar title="旅程" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} />
+        <NavBar title="旅程" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<MoreButton />} />
         <Empty icon="calendar" title="日程が未設定です" text="旅行の出発日と帰宅日を設定してください。" />
       </div>
     );
@@ -387,6 +387,7 @@ export default function Schedule() {
                 <Icon name="sort" />
               </button>
             )}
+            <MoreButton />
           </>
         }
       />
