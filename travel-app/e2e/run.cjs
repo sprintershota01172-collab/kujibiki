@@ -177,7 +177,7 @@ function check(name, ok, detail = '') {
     const tripUrl = page.url();
     const tripId = tripUrl.split('#/t/')[1].split('/')[0];
     await page.getByText('今日の予定').first().waitFor({ timeout: 5000 }).catch(() => {});
-    check('旅行作成 → ダッシュボード表示', await page.locator('.trip-head h1').filter({ hasText: '台北' }).isVisible());
+    check('旅行作成 → ダッシュボード表示', await page.locator('.trip-head-v11 h1').filter({ hasText: '台北' }).isVisible());
     await shot('03-dashboard');
 
     // 3. 予定を追加（重複警告）
@@ -538,7 +538,7 @@ function check(name, ok, detail = '') {
       await page.getByRole('button', { name: /一括登録/ }).click();
       await page.getByText('登録しました').first().waitFor({ timeout: 10000 });
       await page.getByRole('button', { name: '旅行の概要へ' }).click();
-      const newTrip = await page.locator('.trip-head h1').first().textContent({ timeout: 5000 }).catch(() => '');
+      const newTrip = await page.locator('.trip-head-v11 h1').first().textContent({ timeout: 5000 }).catch(() => '');
       check('資料から新しい旅行を作成（行き先・期間）', /ソウル/.test(newTrip || ''), newTrip || '');
       const newId = page.url().split('#/t/')[1].split('/')[0];
       const db2 = await page.evaluate((id) => new Promise((res) => {
