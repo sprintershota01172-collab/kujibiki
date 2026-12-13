@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = join(root, 'node_modules/@fontsource/zen-maru-gothic');
-const weights = [400, 500, 700];
+const weights = [300, 400];
 let out = '/* 自動生成: scripts/gen-fonts.mjs（Zen Maru Gothic, SIL Open Font License 1.1） */\n';
 for (const w of weights) {
   const css = readFileSync(join(pkg, `${w}.css`), 'utf8');

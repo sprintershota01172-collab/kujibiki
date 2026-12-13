@@ -2038,3 +2038,29 @@ html.dnd-active { cursor: grabbing; }
 .receive-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 10px; }
 .receive-stats span { display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: var(--r-md); background: var(--fill2); font-size: 9.5px; color: var(--text2); }
 .receive-stats b { font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* =========================================================
+   v14 Thin & Uniform — 太字をやめて細字に統一・文字サイズを1つに・行の上下に余白
+   ========================================================= */
+:root {
+  --fs-one: 12px;
+  --w-one: 300;
+  --fs-hero: var(--fs-one); --fs-title: var(--fs-one); --fs-nav: var(--fs-one); --fs-head: var(--fs-one);
+  --fs-body: var(--fs-one); --fs-sub: var(--fs-one); --fs-cap: var(--fs-one); --fs-label: var(--fs-one);
+}
+html, body { font-size: var(--fs-one); font-weight: var(--w-one); line-height: 1.75; }
+body *:not(svg):not(svg *) {
+  font-size: var(--fs-one) !important;
+  font-weight: var(--w-one) !important;
+  letter-spacing: 0.01em !important;
+  text-shadow: none !important;
+}
+/* iPhone は 16px 未満の入力欄で自動ズームするため、入力欄だけ 16px のまま */
+body input:not([type='checkbox']):not([type='radio']), body textarea, body select { font-size: 16px !important; }
+/* 行の上下を広く */
+body p, body li, body span, body b, body strong, body small, body a, body button, body label, body h1, body h2, body h3, body h4, body div { line-height: 1.75; }
+/* 高さが決まっている小さな部品は行の高さを詰める（文字が切れない・中央にそろう） */
+body .ov-day, body .ov-day *, body .badge, body .badge *, body .tool-n, body .day-strip button *, body .tabbar a, body .tabbar a *,
+body .chip, body .chip *, body .seg button, body .segmented button, body .btn, body .btn *, body .it-go, body .icon-btn, body .fab,
+body .dash-count, body [class*='count'] { line-height: 1.3 !important; }
+body .ov-day { height: auto; min-height: 50px; padding-top: 5px; padding-bottom: 5px; }

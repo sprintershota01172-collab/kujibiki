@@ -41,7 +41,7 @@ export function useDaySwipe(ref: RefObject<HTMLElement | null>, opts: DaySwipeOp
       if (e.touches.length !== 1) return (g = null);
       const t = e.touches[0];
       const el = e.target as HTMLElement;
-      if (t.clientX < EDGE || el.closest(IGNORE) || document.querySelector('.it-row.dragging, .sheet')) return (g = null);
+      if (t.clientX < EDGE || (el.closest(IGNORE) && !el.closest('.it-go')) || document.querySelector('.it-row.dragging, .sheet')) return (g = null);
       g = { x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, lock: '', el: target(), lastX: t.clientX, lastT: Date.now(), v: 0 };
     };
     const move = (e: TouchEvent) => {
