@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { db } from '../lib/db';
 import { listByTrip, listTrips } from '../lib/repo';
 import { nowLabel, toMinutes } from '../lib/dates';
@@ -7,10 +7,9 @@ import { flightTiming, mergedTimeline } from '../lib/schedule';
 import { destTitle, tripPhase, type TripPhase } from '../lib/tripStatus';
 import type { Flight, Hotel, Plan, Trip } from '../lib/types';
 import { useNow } from '../ui/hooks';
-import { Sheet } from '../ui/Sheet';
 import { Icon, type IconName } from '../ui/Icon';
 import { navigate } from '../ui/router';
-import { BrandMark, mdw, PhotoCredit, tripDatesLine, useTripPhoto } from '../ui/visual';
+import { BrandMark, mdw, tripDatesLine, useTripPhoto } from '../ui/visual';
 import { TripForm } from './TripForm';
 
 interface TripData {
@@ -100,14 +99,22 @@ function TripCard({ d, now }: { d: TripData; now: number }) {
 }
 
 /** カードの一行: いちばん近い予定（旅行中は次の予定、出発前は最初のフライト） */
-function nextLine(d: TripData, p: TripPhase, now: number): { icon: IconName; text: string } {
+function nextLine(d: TripData, p: TripPhase, now: number): { icon: IconName; text: string; label?: string } {
   const { trip, flights, hotels, plans } = d;
   if (p.phase === 'past') return { icon: 'book', text: trip.rating > 0 ? `評価 ${'★'.repeat(trip.rating)}・旅の記録` : '旅の記録をまとめる' };
   if (p.phase === 'draft' || !trip.startDate) return { icon: 'calendar', text: '日程を決めましょう' };
   if (p.phase === 'ongoing') {
     const nowMin = toMinutes(nowLabel(trip.timezone, now)) ?? 0;
-    const next = mergedTimeline(p.today, plans, flights, hotels).find((it) => (toMinutes(it.time) ?? -1) >= nowMin && !it.plan?.visited);
-    return next ? { icon: next.icon, text: `次 ${next.time} ${next.title}` } : { icon: 'moon', text: '今日の予定はすべて終わりました' };
+    const tl = mergedTimeline(p.today, plans, flights, hotels).filter((it) => !it.plan?.visited);
+    // いま進行中の予定（開始〜終了の間）があればそれを、なければ次の予定
+    const cur = tl.find((it) => {
+      const t = toMinutes(it.time);
+      const e = (it.plan?.endTime ? toMinutes(it.plan.endTime) : null) ?? (t !== null && it.plan?.durationMin ? t + it.plan.durationMin : null);
+      return t !== null && e !== null && t <= nowMin && nowMin <= e;
+    });
+    if (cur) return { icon: cur.icon, text: `${cur.time} ${cur.title}`, label: 'いま' };
+    const next = tl.find((it) => (toMinutes(it.time) ?? -1) >= nowMin);
+    return next ? { icon: next.icon, text: `${next.time} ${next.title}`, label: '次の予定' } : { icon: 'moon', text: '今日の予定はすべて終わりました', label: '今日' };
   }
   const f = flights[0];
   if (f) {
@@ -120,164 +127,66 @@ function nextLine(d: TripData, p: TripPhase, now: number): { icon: IconName; tex
   return first ? { icon: 'calendar', text: `${first.title}` } : { icon: 'calendar', text: '予定を立てましょう' };
 }
 
-/** ホームの大きなカード（どの旅行も同じ大きさ。横にめくる） */
-function TripSlide({ d, now, k }: { d: TripData; now: number; k: number }) {
+/** 状態の短い言葉（旅行中 2/4日目・あと 24 日・明日出発…） */
+function statusText(p: TripPhase): string {
+  if (p.phase === 'ongoing') return `旅行中 ${p.dayIndex}/${p.days}日目`;
+  if (p.phase === 'upcoming') return p.daysUntil === 0 ? '今日出発' : p.daysUntil === 1 ? '明日出発' : `出発まで ${p.daysUntil} 日`;
+  if (p.phase === 'past') return '終了';
+  return '日程未定';
+}
+
+/**
+ * 結論カード: いま見るべき旅行（旅行中 → いちばん近い出発）を1枚だけ。
+ * 状態・行き先・次の予定（またはフライト）・要対応を、開いた瞬間に読めるように。
+ */
+function FocusCard({ d, now }: { d: TripData; now: number }) {
   const { trip } = d;
   const p = tripPhase(trip, now);
   const photo = useTripPhoto(trip);
   const title = destTitle(trip);
-  const todo = p.phase === 'past' ? 0 : d.toBook.length;
   const nl = nextLine(d, p, now);
-  const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const show = !!photo.url && !failed;
-  const status =
-    p.phase === 'ongoing' ? `旅行中 ${p.dayIndex}/${p.days}日目` : p.phase === 'upcoming' ? (p.daysUntil === 0 ? '今日出発' : p.daysUntil === 1 ? '明日出発' : `あと ${p.daysUntil} 日`) : p.phase === 'past' ? '終了' : '日程未定';
+  const todo = d.toBook.length;
+  const bg = photo.url ? `url("${photo.url.replace(/"/g, '%22')}")` : photo.tone || undefined;
   return (
-    <div className={`slide ${p.phase}${show ? ' has-photo' : ''}`} style={{ viewTransitionName: `trip-${trip.id}`, ['--k' as string]: k } as CSSProperties}>
-      <span className="slide-media" aria-hidden="true" style={{ backgroundImage: photo.tone || undefined }}>
-        {show && <img src={photo.url!} alt="" className={loaded ? 'in' : ''} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} decoding="async" referrerPolicy="no-referrer" />}
-      </span>
-      <span className="slide-shade" aria-hidden="true" />
-      <button className="slide-hit" onClick={() => navigate(`/t/${trip.id}`)} aria-label={`${trip.name || title}を開く`} />
-      <span className={`slide-status ${p.phase}`}>
-        {p.phase === 'ongoing' && <i className="live-dot" />}
-        {status}
-      </span>
-      {trip._shared === 1 && (
-        <span className="slide-shared" aria-label="共有中">
-          <Icon name="users" size={14} />
+    <section className={`focus-card ${p.phase}`} aria-label="いちばん近い旅行">
+      <button className="focus-main" onClick={() => navigate(`/t/${trip.id}`)} aria-label={`${trip.name || title}を開く`}>
+        <span className="focus-top">
+          <span className={`status-pill ${p.phase}`}>
+            {p.phase === 'ongoing' && <i className="live-dot" />}
+            {statusText(p)}
+          </span>
+          <span className="focus-dates">{trip.startDate ? tripDatesLine(trip, p) : ''}</span>
         </span>
-      )}
-      {show && photo.credit && <PhotoCredit p={photo.credit} className="slide-credit" />}
-      <span className="slide-body">
-        {trip.name && trip.name !== title && <span className="slide-eyebrow">{trip.name}</span>}
-        <b className="slide-title">{title}</b>
-        <span className="slide-dates">{trip.startDate ? tripDatesLine(trip, p) : '日程未定'}</span>
-        <span className="slide-glass">
-          <span className="slide-next">
-            <Icon name={nl.icon} size={16} />
+        <span className="focus-title">
+          <span className="focus-thumb" aria-hidden="true" style={bg ? { backgroundImage: bg } : undefined} />
+          <span className="grow">
+            <b className="ellipsis">{title}</b>
+            {trip.name && trip.name !== title && <small className="ellipsis">{trip.name}</small>}
+          </span>
+          <Icon name="chev" size={18} />
+        </span>
+        <span className="focus-next">
+          <span className="focus-next-k">{nl.label ?? (p.phase === 'upcoming' ? '最初の予定' : 'やること')}</span>
+          <span className="focus-next-v">
+            <Icon name={nl.icon} size={18} />
             <span className="ellipsis">{nl.text}</span>
           </span>
-          {todo > 0 && <span className="badge warn">要対応 {todo}</span>}
-          <span className="slide-go" aria-hidden="true">
-            <Icon name="chev" size={16} />
-          </span>
         </span>
-      </span>
-    </div>
-  );
-}
-
-/** 横にめくるカードの列。中央からずれたカードは少し小さく・写真は視差で動く */
-function Deck({ items, now, onCreate }: { items: TripData[]; now: number; onCreate: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [idx, setIdx] = useState(0);
-  const count = items.length + 1;
-  // 並ぶ動きは、このタブで最初にホームを開いたときだけ
-  const [intro] = useState(() => {
-    try {
-      if (sessionStorage.getItem('tabi-deck-intro')) return false;
-      sessionStorage.setItem('tabi-deck-intro', '1');
-    } catch {
-      return false;
-    }
-    return true;
-  });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // 戻ってきたときは前に見ていたカードから（写真が元の位置へ戻る動きのため）
-    const saved = Number(sessionStorage.getItem('tabi-deck') || 0);
-    if (saved > 0) el.scrollLeft = saved;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const cx = el.scrollLeft + el.clientWidth / 2;
-      let best = 0;
-      let bestD = Infinity;
-      Array.from(el.children).forEach((c, i) => {
-        const h = c as HTMLElement;
-        const d = (h.offsetLeft + h.offsetWidth / 2 - cx) / Math.max(1, h.offsetWidth);
-        const cl = Math.max(-1, Math.min(1, d));
-        h.style.setProperty('--d', cl.toFixed(3));
-        h.style.setProperty('--a', Math.abs(cl).toFixed(3));
-        if (Math.abs(d) < bestD) {
-          bestD = Math.abs(d);
-          best = i;
-        }
-      });
-      setIdx(best);
-      try {
-        sessionStorage.setItem('tabi-deck', String(Math.round(el.scrollLeft)));
-      } catch {
-        /* 保存できなくても動作には影響しない */
-      }
-    };
-    const on = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    update();
-    el.addEventListener('scroll', on, { passive: true });
-    window.addEventListener('resize', on);
-    return () => {
-      el.removeEventListener('scroll', on);
-      window.removeEventListener('resize', on);
-      cancelAnimationFrame(raf);
-    };
-  }, [items.length]);
-  const go = (i: number) => (ref.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-  return (
-    <>
-      <div className={`deck${intro ? ' intro' : ''}`} ref={ref} aria-label="旅行（横にめくれます）">
-        {items.map((d, i) => (
-          <TripSlide key={d.trip.id} d={d} now={now} k={i} />
-        ))}
-        <div className="slide new" style={{ ['--k' as string]: items.length } as CSSProperties}>
-          <span className="new-icon" aria-hidden="true">
-            <Icon name="suitcase" size={30} />
-          </span>
-          <b>次の旅をつくる</b>
-          <span className="caption">行き先と日程を入れるだけ。予約確認書から自動でつくることもできます。</span>
-          <button className="btn" onClick={onCreate}>
-            <Icon name="plus" /> 新しい旅行
-          </button>
-          <button className="btn secondary" onClick={() => navigate('/import')}>
-            <Icon name="upload" /> 資料から作る
-          </button>
-        </div>
-      </div>
-      <div className="deck-dots" aria-label="カードの位置">
-        {count > 9 ? (
-          <span className="deck-count">
-            {idx + 1} / {count}
-          </span>
-        ) : (
-          Array.from({ length: count }, (_, i) => <button key={i} aria-current={i === idx ? 'true' : undefined} aria-label={i < items.length ? `${destTitle(items[i].trip)}へ` : '新しい旅行へ'} className={i === idx ? 'on' : ''} onClick={() => go(i)} />)
-        )}
-      </div>
-    </>
-  );
-}
-
-function Brand({ onSettings }: { onSettings: () => void }) {
-  return (
-    <header className="home-top">
-      <span className="wordmark" aria-label="タビ">
-        <BrandMark />
-        タビ
-      </span>
-      <button className="icon-btn on-photo" aria-label="設定" onClick={onSettings}>
-        <Icon name="gear" />
       </button>
-    </header>
+      {todo > 0 && (
+        <button className="focus-todo" onClick={() => navigate(`/t/${trip.id}?tab=todo`)}>
+          <span className="dot-status warn" />
+          <span className="grow ellipsis">要対応 {todo} 件 — {d.toBook[0].text.replace(' — ', ': ')}</span>
+          <Icon name="chev" size={16} />
+        </button>
+      )}
+    </section>
   );
 }
 
 export function Home() {
   const data = useLiveQuery(loadTrips, []);
   const [creating, setCreating] = useState(false);
-  const [allTrips, setAllTrips] = useState(false);
   const pending = useLiveQuery(() => db.trips.count(), []);
   const now = useNow(60000);
 
@@ -286,103 +195,96 @@ export function Home() {
   const ongoing = withPhase.filter((x) => x.p.phase === 'ongoing');
   const upcoming = withPhase.filter((x) => x.p.phase === 'upcoming' || x.p.phase === 'draft').sort((a, b) => (a.d.trip.startDate || '9999').localeCompare(b.d.trip.startDate || '9999'));
   const past = withPhase.filter((x) => x.p.phase === 'past').sort((a, b) => b.d.trip.startDate.localeCompare(a.d.trip.startDate));
-  const coming = [...ongoing, ...upcoming];
-  const total = coming.length + past.length;
-  // これから（旅行中→出発の近い順）→ これまで（新しい順）の順に、同じ大きさのカードで横に並べる
-  const deckItems = [...coming, ...past].map((x) => x.d);
+  // 結論: 旅行中の旅、なければ日程の決まったいちばん近い旅
+  const focus = ongoing[0] ?? upcoming.find((x) => x.p.phase === 'upcoming');
+  const coming = [...ongoing, ...upcoming].filter((x) => x !== focus);
   const goSettings = () => navigate('/settings');
+  const summary = [ongoing.length ? `旅行中 ${ongoing.length}` : '', upcoming.length ? `これから ${upcoming.length}` : '', past.length ? `これまで ${past.length}` : ''].filter(Boolean).join(' · ');
 
   return (
-    <div className={`screen no-tab home${list.length > 0 ? ' deck-mode' : ''}`}>
-      {list.length === 0 && <Brand onSettings={goSettings} />}
+    <div className="screen no-tab home">
+      <header className="app-head">
+        <span className="wordmark" aria-label="タビ">
+          <BrandMark />
+          タビ
+        </span>
+        <span className="app-head-actions">
+          <button className="icon-btn" aria-label="資料から旅行をつくる" onClick={() => navigate('/import')}>
+            <Icon name="upload" />
+          </button>
+          <button className="icon-btn" aria-label="設定" onClick={goSettings}>
+            <Icon name="gear" />
+          </button>
+        </span>
+      </header>
+      <div className="page-title">
+        <h1>旅行</h1>
+        {summary && <p>{summary}</p>}
+      </div>
+
       {data === undefined && pending !== 0 ? (
-        <div className="hero hero-home hero-loading no-photo">
-          <div className="hero-media" />
-        </div>
+        <div className="skeleton-card" aria-label="読み込み中" />
       ) : list.length === 0 ? (
-        <>
-          <section className="hero hero-home hero-intro no-photo">
-            <div className="hero-media" aria-hidden="true" />
-            <div className="hero-body">
-              <h1 className="hero-title">最初の旅行をつくりましょう</h1>
-              <p className="hero-lead">日程・フライト・ホテル・予算・持ち物を、ひとつの旅にまとめます。</p>
-            </div>
-          </section>
-          <div className="brief intro">
-            <ol className="intro-steps">
-              <li>
-                <span className="display-num">1</span>
-                <span>
-                  <b>行き先と日程</b>
-                  <small>目的地を選ぶと、現地時間・通貨・天気が自動で整います。</small>
-                </span>
-              </li>
-              <li>
-                <span className="display-num">2</span>
-                <span>
-                  <b>フライトとホテル</b>
-                  <small>出発・到着とチェックインを一目で確認できます。</small>
-                </span>
-              </li>
-              <li>
-                <span className="display-num">3</span>
-                <span>
-                  <b>一日ごとの旅程</b>
-                  <small>予定と移動時間を、時刻順に並べて管理します。</small>
-                </span>
-              </li>
-            </ol>
-            <button className="btn" onClick={() => setCreating(true)}>
-              <Icon name="plus" /> 旅行を作成
-            </button>
-            <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => navigate('/import')}>
-              <Icon name="upload" /> 資料（PDF・画像）から旅行をつくる
-            </button>
-          </div>
-        </>
+        <section className="intro-card">
+          <h2>最初の旅行をつくりましょう</h2>
+          <p className="caption">日程・フライト・ホテル・予算・持ち物を、ひとつの旅にまとめます。</p>
+          <ol className="intro-steps">
+            <li>
+              <span className="display-num">1</span>
+              <span>
+                <b>行き先と日程</b>
+                <small>目的地を選ぶと、現地時間・通貨・天気が自動で整います。</small>
+              </span>
+            </li>
+            <li>
+              <span className="display-num">2</span>
+              <span>
+                <b>フライトとホテル</b>
+                <small>出発・到着とチェックインを一目で確認できます。</small>
+              </span>
+            </li>
+            <li>
+              <span className="display-num">3</span>
+              <span>
+                <b>一日ごとの旅程</b>
+                <small>予定と移動時間を、時刻順に並べて管理します。</small>
+              </span>
+            </li>
+          </ol>
+          <button className="btn" onClick={() => setCreating(true)}>
+            <Icon name="plus" /> 旅行を作成
+          </button>
+          <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => navigate('/import')}>
+            <Icon name="upload" /> 資料（PDF・画像）から旅行をつくる
+          </button>
+        </section>
       ) : (
         <>
-          <header className="deck-head">
-            <div className="deck-brand">
-              <span className="wordmark" aria-label="タビ">
-                <BrandMark />
-                タビ
-              </span>
-              <button className="icon-btn" aria-label="設定" onClick={goSettings}>
-                <Icon name="gear" />
-              </button>
-            </div>
-            <div className="deck-title">
-              <h1>旅行</h1>
-              <button className="link-btn" onClick={() => setAllTrips(true)}>
-                <Icon name="list" /> 一覧 {total}
-              </button>
-            </div>
-            <p className="deck-sum">{[ongoing.length ? `旅行中 ${ongoing.length}` : '', upcoming.length ? `これから ${upcoming.length}` : '', past.length ? `これまで ${past.length}` : ''].filter(Boolean).join(' · ')}</p>
-          </header>
-          <Deck items={deckItems} now={now} onCreate={() => setCreating(true)} />
-        </>
-      )}
-      {allTrips && (
-        <Sheet title="すべての旅行" onClose={() => setAllTrips(false)}>
+          {focus && <FocusCard d={focus.d} now={now} />}
           {coming.length > 0 && (
-            <>
-              <div className="list-header">これからの旅</div>
+            <section className="home-sec">
+              <h2 className="sec-head">
+                {focus ? 'ほかの予定している旅' : 'これからの旅'}
+                <small>{coming.length}</small>
+              </h2>
               <div className="trip-cards">{coming.map(({ d }) => <TripCard key={d.trip.id} d={d} now={now} />)}</div>
-            </>
+            </section>
           )}
           {past.length > 0 && (
-            <>
-              <div className="list-header">これまでの旅</div>
+            <section className="home-sec">
+              <h2 className="sec-head">
+                これまでの旅
+                <small>{past.length}</small>
+              </h2>
               <div className="trip-cards">{past.map(({ d }) => <TripCard key={d.trip.id} d={d} now={now} />)}</div>
-            </>
+            </section>
           )}
-        </Sheet>
+        </>
       )}
 
       {list.length > 0 && (
         <button className="fab no-tab" aria-label="旅行を作成" onClick={() => setCreating(true)}>
-          <Icon name="plus" stroke={2} />
+          <Icon name="plus" stroke={2.2} />
           <span>新しい旅行</span>
         </button>
       )}

@@ -12,7 +12,7 @@ import { useAsync, useFitStep, useNow, useOnline, useTripRows } from '../ui/hook
 import { Icon } from '../ui/Icon';
 import { NavBar } from '../ui/kit';
 import { navigate, useRoute } from '../ui/router';
-import { flightLabel, FlightLine, Hero, HeroCount, mdw, StayLine, tripDatesLine, useTripPhoto } from '../ui/visual';
+import { flightLabel, FlightLine, mdw, StayLine, tripDatesLine, useTripPhoto } from '../ui/visual';
 import { Sheet } from '../ui/Sheet';
 import { openTripEdit, SyncBadge, useTripCtx } from './TripShell';
 
@@ -125,6 +125,9 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   ];
 
   const title = destTitle(trip);
+  const thumbBg = photo.url ? `url("${photo.url.replace(/"/g, '%22')}")` : photo.tone || undefined;
+  const statusLabel =
+    phase.phase === 'ongoing' ? `旅行中 ${phase.dayIndex}/${phase.days}日目` : phase.phase === 'upcoming' ? (phase.daysUntil === 0 ? '今日出発' : phase.daysUntil === 1 ? '明日出発' : `あと ${phase.daysUntil} 日`) : phase.phase === 'past' ? '終了' : '日程未定';
   const flightsSorted = [...flights].sort((a, b) => (flightTiming(a).depUtc ?? 0) - (flightTiming(b).depUtc ?? 0));
 
   const todoRows = [
@@ -136,6 +139,21 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
     const t = flightTiming(f).depUtc;
     return t === null || t > now - 3600000;
   });
+  // 出発前の結論: 最初のフライト（なければ初日の最初の予定）
+  const firstUp: { title: string; when: string; go: string } | null = (() => {
+    const f = flightsSorted[0];
+    if (f) {
+      const m = mdw(f.depDate);
+      return {
+        title: `${[f.airline, f.flightNo].filter(Boolean).join(' ') || 'フライト'}  ${f.fromCode || f.fromName || ''} → ${f.toCode || f.toName || ''}`.trim(),
+        when: `${m ? `${m.md}(${m.wd})` : ''} ${f.depTime || ''}`.trim(),
+        go: `/t/${trip.id}/bookings`,
+      };
+    }
+    const it = timeline[0];
+    if (it) return { title: it.title, when: `${fmtDateShort(trip.startDate)} ${it.time || ''}`.trim(), go: `/t/${trip.id}/schedule?date=${trip.startDate}` };
+    return null;
+  })();
   const hotelsSorted = [...hotels].sort((a, b) => a.checkInDate.localeCompare(b.checkInDate));
   const liveHotels = hotelsSorted.filter((h) => !localToday || h.checkOutDate >= localToday);
   const hotelList = tonightHotel ? [tonightHotel, ...liveHotels.filter((h) => h.id !== tonightHotel.id)] : liveHotels;
@@ -200,7 +218,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   return (
     <div className={`screen trip-overview${tight ? ' tight' : ''}`}>
       <NavBar
-        over
         title={title}
         backLabel="旅行一覧"
         onBack={() => navigate('/')}
@@ -214,19 +231,66 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
         }
       />
 
-      <Hero url={photo.url} credit={photo.credit} tone={photo.tone} className="hero-trip" vt={`trip-${trip.id}`}>
-        <div className="hero-head trip-head">
-          <div className="hero-main">
-            {trip.name !== title && <div className="eyebrow on-photo">{trip.name}</div>}
-            <h1 className="hero-title">{title}</h1>
-            <div className="hero-sub">
-              <span className="ellipsis">{tripDatesLine(trip, phase)}</span>
-              {phase.phase === 'past' && <span>· 終了</span>}
-            </div>
-          </div>
-          <HeroCount phase={phase} />
+      {/* 見出し: 行き先・日程・状態（写真は小さく添えるだけ） */}
+      <header className="trip-head-v11">
+        <span className="th-thumb" aria-hidden="true" style={thumbBg ? { backgroundImage: thumbBg } : undefined} />
+        <div className="grow">
+          <h1 className="ellipsis">{title}</h1>
+          <p className="th-meta">
+            <span className={`status-pill ${phase.phase}`}>
+              {phase.phase === 'ongoing' && <i className="live-dot" />}
+              {statusLabel}
+            </span>
+            <span className="ellipsis">
+              {trip.startDate ? tripDatesLine(trip, phase) : '日程未定'}
+              {trip.name && trip.name !== title ? ` · ${trip.name}` : ''}
+            </span>
+          </p>
         </div>
-      </Hero>
+      </header>
+
+      {/* 結論: いま・次の予定／出発までの最初の予定 */}
+      {!focus && phase.phase === 'upcoming' && firstUp && (
+        <button className="now-card tap lead" onClick={() => navigate(firstUp.go)}>
+          <div className="grow">
+            <div className="label">
+              <b>最初の予定</b>
+              <span>{firstUp.when}</span>
+            </div>
+            <b className="ellipsis">{firstUp.title}</b>
+          </div>
+          <span className="chev">
+            <Icon name="chev" size={16} />
+          </span>
+        </button>
+      )}
+
+      {focus && (
+        <section className="now-card" aria-label={current ? '現在の予定' : '次の予定'}>
+          <div className="grow">
+            <div className="label">
+              <b>{current ? 'いま' : '次'}</b>
+              {focus.time && <span>{focus.time}{!current && toMinutes(focus.time) !== null ? ` · あと${fmtDuration(toMinutes(focus.time)! - nowMin)}` : ''}</span>}
+            </div>
+            <b className="ellipsis">{focus.title}</b>
+            {focus.sub && <div className="caption ellipsis">{focus.sub.split(',')[0]}</div>}
+          </div>
+          {focusUrl && (
+            <a className="btn small secondary" href={focusUrl} target="_blank" rel="noopener noreferrer">
+              <Icon name="nav" /> 経路
+            </a>
+          )}
+        </section>
+      )}
+      {phase.phase === 'past' && (
+        <button className="now-card tap" onClick={() => navigate(`/t/${trip.id}/journal`)}>
+          <div className="grow">
+            <b>旅の記録をまとめる</b>
+            <div className="caption">写真・感想・評価・実際にかかった費用</div>
+          </div>
+          <span className="chev" style={{ color: 'var(--text3)' }}><Icon name="chev" size={16} /></span>
+        </button>
+      )}
 
       <section className="facts" aria-label="旅行の状況">
         <div className="fact">
@@ -274,33 +338,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
           )}
         </button>
       </section>
-
-      {focus && (
-        <section className="now-card" aria-label={current ? '現在の予定' : '次の予定'}>
-          <div className="grow">
-            <div className="label">
-              <b>{current ? 'いま' : '次'}</b>
-              {focus.time && <span>{focus.time}{!current && toMinutes(focus.time) !== null ? ` · あと${fmtDuration(toMinutes(focus.time)! - nowMin)}` : ''}</span>}
-            </div>
-            <b className="ellipsis">{focus.title}</b>
-            {focus.sub && <div className="caption ellipsis">{focus.sub.split(',')[0]}</div>}
-          </div>
-          {focusUrl && (
-            <a className="btn small secondary" href={focusUrl} target="_blank" rel="noopener noreferrer">
-              <Icon name="nav" /> 経路
-            </a>
-          )}
-        </section>
-      )}
-      {phase.phase === 'past' && (
-        <button className="now-card tap" onClick={() => navigate(`/t/${trip.id}/journal`)}>
-          <div className="grow">
-            <b>旅の記録をまとめる</b>
-            <div className="caption">写真・感想・評価・実際にかかった費用</div>
-          </div>
-          <span className="chev" style={{ color: 'var(--text3)' }}><Icon name="chev" size={16} /></span>
-        </button>
-      )}
 
       {days.length > 0 ? (
         <>
