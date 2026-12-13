@@ -752,13 +752,25 @@ function check(name, ok, detail = '') {
         const same = ['bookings', 'budget', 'packing'].every((k) => JSON.stringify(rects[k]) === ref) && JSON.stringify(rects.overview.slice(0, 2)) === JSON.stringify(rects.schedule.slice(0, 2)) && rects.overview[2][0] === rects.schedule[2][0];
         check('枠: 全ページで要約・切り替え・一覧の枠が同じ位置と高さ（ページ全体はスクロールしない）', same && Object.values(rects).every((r) => r[3][0] <= 0), JSON.stringify(rects));
         await sp.goto(`${base}#/t/${tid}`);
-        await sp.locator('.screen.framed .frame-main').waitFor();
-        const boxOf = () => sp.evaluate(() => { const r = document.querySelector('.screen.framed .frame-main').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), document.querySelectorAll('.frame-main .tl-pop').length]; });
+        await sp.locator('.trip-overview .frame-main .tl-pop').first().waitFor();
+        await sp.waitForTimeout(300);
+        const boxOf = () => sp.evaluate(() => { const r = document.querySelector('.trip-overview .frame-main').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), document.querySelectorAll('.frame-main .tl-pop').length]; });
         const b1 = await boxOf();
         await sp.locator('.ov-day').last().click();
         await sp.waitForTimeout(600);
         const b2 = await boxOf();
         check('枠: 予定が少ない日でも予定の枠の位置と大きさは変わらない', b1[0] === b2[0] && b1[1] === b2[1] && b1[2] !== b2[2], `${JSON.stringify(b1)} / ${JSON.stringify(b2)}`);
+        const tabs = await sp.locator('.tabbar nav > a:not(.rail-only), .tabbar nav > button.mobile-only').allInnerTexts();
+        check('タブ: 予約・お金のタブを外し「概要・予定・その他」の3つ', tabs.map((t) => t.trim()).join(',') === '概要,予定,その他', tabs.join(','));
+        const side = await sp.locator('.ov-side .side-tile').allInnerTexts();
+        check('概要: 予定の右に「最初の予定・残りの金額・予約・お金」', side.length === 4 && /最初の予定/.test(side[0]) && /残りの金額/.test(side[1]) && /予約/.test(side[2]) && /お金/.test(side[3]), side.map((t) => t.split('\n')[0]).join(' / '));
+        await sp.locator('.ov-side .side-tile', { hasText: '予約' }).click();
+        await sp.waitForURL(/\/bookings$/);
+        check('概要: 右の「予約」から予約ページへ（下のタブは概要のまま）', (await sp.locator('.tabbar nav a.on').first().innerText()).includes('概要'));
+        await sp.goBack();
+        await sp.locator('.ov-side .side-tile', { hasText: 'お金' }).click();
+        await sp.waitForURL(/\/budget$/);
+        check('概要: 右の「お金」からお金ページへ', sp.url().endsWith('/budget'));
         const o = rects.overview;
         check('枠: 概要は予定の枠がいちばん大きい', o[2][1] > o[0][1] * 3 && o[2][1] > 300, `${o[2][1]}px`);
       }
