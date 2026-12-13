@@ -1,15 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { db } from '../lib/db';
 import { listByTrip, listTrips } from '../lib/repo';
-import { flightTiming } from '../lib/schedule';
-import { destTitle, tripPhase } from '../lib/tripStatus';
+import { nowLabel, toMinutes } from '../lib/dates';
+import { flightTiming, mergedTimeline } from '../lib/schedule';
+import { destTitle, tripPhase, type TripPhase } from '../lib/tripStatus';
 import type { Flight, Hotel, Plan, Trip } from '../lib/types';
-import { useFitStep, useNow } from '../ui/hooks';
+import { useNow } from '../ui/hooks';
 import { Sheet } from '../ui/Sheet';
-import { Icon } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { navigate } from '../ui/router';
-import { BrandMark, tripDatesLine, useTripPhoto } from '../ui/visual';
+import { BrandMark, mdw, PhotoCredit, tripDatesLine, useTripPhoto } from '../ui/visual';
 import { TripForm } from './TripForm';
 
 interface TripData {
@@ -98,6 +99,167 @@ function TripCard({ d, now }: { d: TripData; now: number }) {
   );
 }
 
+/** カードの一行: いちばん近い予定（旅行中は次の予定、出発前は最初のフライト） */
+function nextLine(d: TripData, p: TripPhase, now: number): { icon: IconName; text: string } {
+  const { trip, flights, hotels, plans } = d;
+  if (p.phase === 'past') return { icon: 'book', text: trip.rating > 0 ? `評価 ${'★'.repeat(trip.rating)}・旅の記録` : '旅の記録をまとめる' };
+  if (p.phase === 'draft' || !trip.startDate) return { icon: 'calendar', text: '日程を決めましょう' };
+  if (p.phase === 'ongoing') {
+    const nowMin = toMinutes(nowLabel(trip.timezone, now)) ?? 0;
+    const next = mergedTimeline(p.today, plans, flights, hotels).find((it) => (toMinutes(it.time) ?? -1) >= nowMin && !it.plan?.visited);
+    return next ? { icon: next.icon, text: `次 ${next.time} ${next.title}` } : { icon: 'moon', text: '今日の予定はすべて終わりました' };
+  }
+  const f = flights[0];
+  if (f) {
+    const m = mdw(f.depDate);
+    return { icon: 'plane', text: `${m ? `${m.md}(${m.wd}) ` : ''}${f.depTime || ''} ${f.fromCode || f.fromName || ''} → ${f.toCode || f.toName || ''}`.trim() };
+  }
+  const h = hotels[0];
+  if (h) return { icon: 'bed', text: `${h.name} にチェックイン` };
+  const first = [...plans].sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime))[0];
+  return first ? { icon: 'calendar', text: `${first.title}` } : { icon: 'calendar', text: '予定を立てましょう' };
+}
+
+/** ホームの大きなカード（どの旅行も同じ大きさ。横にめくる） */
+function TripSlide({ d, now, k }: { d: TripData; now: number; k: number }) {
+  const { trip } = d;
+  const p = tripPhase(trip, now);
+  const photo = useTripPhoto(trip);
+  const title = destTitle(trip);
+  const todo = p.phase === 'past' ? 0 : d.toBook.length;
+  const nl = nextLine(d, p, now);
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const show = !!photo.url && !failed;
+  const status =
+    p.phase === 'ongoing' ? `旅行中 ${p.dayIndex}/${p.days}日目` : p.phase === 'upcoming' ? (p.daysUntil === 0 ? '今日出発' : p.daysUntil === 1 ? '明日出発' : `あと ${p.daysUntil} 日`) : p.phase === 'past' ? '終了' : '日程未定';
+  return (
+    <div className={`slide ${p.phase}${show ? ' has-photo' : ''}`} style={{ viewTransitionName: `trip-${trip.id}`, ['--k' as string]: k } as CSSProperties}>
+      <span className="slide-media" aria-hidden="true" style={{ backgroundImage: photo.tone || undefined }}>
+        {show && <img src={photo.url!} alt="" className={loaded ? 'in' : ''} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} decoding="async" referrerPolicy="no-referrer" />}
+      </span>
+      <span className="slide-shade" aria-hidden="true" />
+      <button className="slide-hit" onClick={() => navigate(`/t/${trip.id}`)} aria-label={`${trip.name || title}を開く`} />
+      <span className={`slide-status ${p.phase}`}>
+        {p.phase === 'ongoing' && <i className="live-dot" />}
+        {status}
+      </span>
+      {trip._shared === 1 && (
+        <span className="slide-shared" aria-label="共有中">
+          <Icon name="users" size={14} />
+        </span>
+      )}
+      {show && photo.credit && <PhotoCredit p={photo.credit} className="slide-credit" />}
+      <span className="slide-body">
+        {trip.name && trip.name !== title && <span className="slide-eyebrow">{trip.name}</span>}
+        <b className="slide-title">{title}</b>
+        <span className="slide-dates">{trip.startDate ? tripDatesLine(trip, p) : '日程未定'}</span>
+        <span className="slide-glass">
+          <span className="slide-next">
+            <Icon name={nl.icon} size={16} />
+            <span className="ellipsis">{nl.text}</span>
+          </span>
+          {todo > 0 && <span className="badge warn">要対応 {todo}</span>}
+          <span className="slide-go" aria-hidden="true">
+            <Icon name="chev" size={16} />
+          </span>
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** 横にめくるカードの列。中央からずれたカードは少し小さく・写真は視差で動く */
+function Deck({ items, now, onCreate }: { items: TripData[]; now: number; onCreate: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [idx, setIdx] = useState(0);
+  const count = items.length + 1;
+  // 並ぶ動きは、このタブで最初にホームを開いたときだけ
+  const [intro] = useState(() => {
+    try {
+      if (sessionStorage.getItem('tabi-deck-intro')) return false;
+      sessionStorage.setItem('tabi-deck-intro', '1');
+    } catch {
+      return false;
+    }
+    return true;
+  });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // 戻ってきたときは前に見ていたカードから（写真が元の位置へ戻る動きのため）
+    const saved = Number(sessionStorage.getItem('tabi-deck') || 0);
+    if (saved > 0) el.scrollLeft = saved;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const cx = el.scrollLeft + el.clientWidth / 2;
+      let best = 0;
+      let bestD = Infinity;
+      Array.from(el.children).forEach((c, i) => {
+        const h = c as HTMLElement;
+        const d = (h.offsetLeft + h.offsetWidth / 2 - cx) / Math.max(1, h.offsetWidth);
+        const cl = Math.max(-1, Math.min(1, d));
+        h.style.setProperty('--d', cl.toFixed(3));
+        h.style.setProperty('--a', Math.abs(cl).toFixed(3));
+        if (Math.abs(d) < bestD) {
+          bestD = Math.abs(d);
+          best = i;
+        }
+      });
+      setIdx(best);
+      try {
+        sessionStorage.setItem('tabi-deck', String(Math.round(el.scrollLeft)));
+      } catch {
+        /* 保存できなくても動作には影響しない */
+      }
+    };
+    const on = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    el.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on);
+    return () => {
+      el.removeEventListener('scroll', on);
+      window.removeEventListener('resize', on);
+      cancelAnimationFrame(raf);
+    };
+  }, [items.length]);
+  const go = (i: number) => (ref.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  return (
+    <>
+      <div className={`deck${intro ? ' intro' : ''}`} ref={ref} aria-label="旅行（横にめくれます）">
+        {items.map((d, i) => (
+          <TripSlide key={d.trip.id} d={d} now={now} k={i} />
+        ))}
+        <div className="slide new" style={{ ['--k' as string]: items.length } as CSSProperties}>
+          <span className="new-icon" aria-hidden="true">
+            <Icon name="suitcase" size={30} />
+          </span>
+          <b>次の旅をつくる</b>
+          <span className="caption">行き先と日程を入れるだけ。予約確認書から自動でつくることもできます。</span>
+          <button className="btn" onClick={onCreate}>
+            <Icon name="plus" /> 新しい旅行
+          </button>
+          <button className="btn secondary" onClick={() => navigate('/import')}>
+            <Icon name="upload" /> 資料から作る
+          </button>
+        </div>
+      </div>
+      <div className="deck-dots" aria-label="カードの位置">
+        {count > 9 ? (
+          <span className="deck-count">
+            {idx + 1} / {count}
+          </span>
+        ) : (
+          Array.from({ length: count }, (_, i) => <button key={i} aria-current={i === idx ? 'true' : undefined} aria-label={i < items.length ? `${destTitle(items[i].trip)}へ` : '新しい旅行へ'} className={i === idx ? 'on' : ''} onClick={() => go(i)} />)
+        )}
+      </div>
+    </>
+  );
+}
+
 function Brand({ onSettings }: { onSettings: () => void }) {
   return (
     <header className="home-top">
@@ -125,18 +287,14 @@ export function Home() {
   const upcoming = withPhase.filter((x) => x.p.phase === 'upcoming' || x.p.phase === 'draft').sort((a, b) => (a.d.trip.startDate || '9999').localeCompare(b.d.trip.startDate || '9999'));
   const past = withPhase.filter((x) => x.p.phase === 'past').sort((a, b) => b.d.trip.startDate.localeCompare(a.d.trip.startDate));
   const coming = [...ongoing, ...upcoming];
-  // どの旅行も同じカードで並べる。画面に収まるまで表示件数を減らす（縦スクロールなし）
   const total = coming.length + past.length;
-  const step = useFitStep(Math.max(0, total - 1), [total, coming.length]);
-  const shownCount = Math.max(1, total - step);
-  const shownComing = coming.slice(0, shownCount);
-  const shownPast = past.slice(0, Math.max(0, shownCount - coming.length));
-  const hidden = total - shownComing.length - shownPast.length;
+  // これから（旅行中→出発の近い順）→ これまで（新しい順）の順に、同じ大きさのカードで横に並べる
+  const deckItems = [...coming, ...past].map((x) => x.d);
   const goSettings = () => navigate('/settings');
 
   return (
-    <div className="screen no-tab home">
-      <Brand onSettings={goSettings} />
+    <div className={`screen no-tab home${list.length > 0 ? ' deck-mode' : ''}`}>
+      {list.length === 0 && <Brand onSettings={goSettings} />}
       {data === undefined && pending !== 0 ? (
         <div className="hero hero-home hero-loading no-photo">
           <div className="hero-media" />
@@ -184,45 +342,25 @@ export function Home() {
         </>
       ) : (
         <>
-          <section className="home-band" aria-label="旅行の状況">
-            <h1>旅行</h1>
-            <p>{[ongoing.length ? `旅行中 ${ongoing.length}` : '', upcoming.length ? `これから ${upcoming.length}` : '', past.length ? `これまで ${past.length}` : ''].filter(Boolean).join(' · ')}</p>
-          </section>
-          <section className="home-lists" aria-labelledby="h-trips">
-            <h2 className="ed-head" id="h-trips">
-              {coming.length > 0 ? 'これからの旅' : 'これまでの旅'}
-              <span className="title-actions">
-                <button className="link-btn" onClick={() => navigate('/import')}>
-                  <Icon name="upload" /> 資料から作る
-                </button>
-                {hidden > 0 && (
-                  <button className="link-btn" onClick={() => setAllTrips(true)}>
-                    すべて {total}
-                  </button>
-                )}
+          <header className="deck-head">
+            <div className="deck-brand">
+              <span className="wordmark" aria-label="タビ">
+                <BrandMark />
+                タビ
               </span>
-            </h2>
-            <div className="trip-cards">
-              {(coming.length > 0 ? shownComing : shownPast).map(({ d }) => (
-                <TripCard key={d.trip.id} d={d} now={now} />
-              ))}
-            </div>
-            {coming.length > 0 && shownPast.length > 0 && (
-              <>
-                <h2 className="ed-head sub">これまでの旅</h2>
-                <div className="trip-cards">
-                  {shownPast.map(({ d }) => (
-                    <TripCard key={d.trip.id} d={d} now={now} />
-                  ))}
-                </div>
-              </>
-            )}
-            {hidden > 0 && (
-              <button className="more-trips" onClick={() => setAllTrips(true)}>
-                ほか {hidden} 件の旅行を見る
+              <button className="icon-btn" aria-label="設定" onClick={goSettings}>
+                <Icon name="gear" />
               </button>
-            )}
-          </section>
+            </div>
+            <div className="deck-title">
+              <h1>旅行</h1>
+              <button className="link-btn" onClick={() => setAllTrips(true)}>
+                <Icon name="list" /> 一覧 {total}
+              </button>
+            </div>
+            <p className="deck-sum">{[ongoing.length ? `旅行中 ${ongoing.length}` : '', upcoming.length ? `これから ${upcoming.length}` : '', past.length ? `これまで ${past.length}` : ''].filter(Boolean).join(' · ')}</p>
+          </header>
+          <Deck items={deckItems} now={now} onCreate={() => setCreating(true)} />
         </>
       )}
       {allTrips && (

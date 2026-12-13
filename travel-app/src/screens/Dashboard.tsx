@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { summarize } from '../lib/budget';
 import { addDays, deviceTimeZone, fmtDate, fmtDateShort, fmtDuration, nowLabel, toMinutes, tzDiffHours } from '../lib/dates';
 import { db, getKV } from '../lib/db';
@@ -13,7 +13,8 @@ import { Icon } from '../ui/Icon';
 import { NavBar } from '../ui/kit';
 import { navigate, useRoute } from '../ui/router';
 import { flightLabel, FlightLine, Hero, HeroCount, mdw, StayLine, tripDatesLine, useTripPhoto } from '../ui/visual';
-import { SyncBadge, useTripCtx } from './TripShell';
+import { Sheet } from '../ui/Sheet';
+import { openTripEdit, SyncBadge, useTripCtx } from './TripShell';
 
 function itemEnd(it: TimelineItem): number | null {
   const t = toMinutes(it.time);
@@ -78,10 +79,9 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   const timeline = focusDate ? mergedTimeline(focusDate, plans, flights, hotels) : [];
   const nowMin = toMinutes(nowLabel(tz, now)) ?? 0;
   const isToday = focusDate === localToday;
-  // 旅行中は終わった予定を畳み、いま・このあとの予定から4件だけ見せる（全体は「旅程」で）
+  // 旅行中は終わった予定を畳む（全体は「旅程」で）
   const firstLive = isToday ? timeline.findIndex((it) => (itemEnd(it) ?? 1e9) >= nowMin && !it.plan?.visited) : 0;
   const hiddenBefore = firstLive < 0 ? Math.max(0, timeline.length - 4) : firstLive;
-  const shownAll = timeline.slice(hiddenBefore, hiddenBefore + 5);
 
   // いま／次の予定（旅行中のみ）
   const current = ongoing ? timeline.find((it) => {
@@ -91,9 +91,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   }) : undefined;
   const nextItem = ongoing ? timeline.find((it) => (toMinutes(it.time) ?? -1) > nowMin && !it.plan?.visited) : undefined;
   const focus = current ?? nextItem;
-  // 「いま／次」に出した予定は一覧で繰り返さない
-  const shown = shownAll.filter((it) => it !== focus).slice(0, 4);
-  const moreAfter = timeline.slice(hiddenBefore).filter((it) => it !== focus).length - shown.length;
   const focusUrl = focus?.plan && (focus.plan.address || isLatLng(focus.plan.lat, focus.plan.lng)) ? directionsUrl(focus.plan, trip.moveMode, mapApp) : null;
 
   const tonightHotel = hotelForNight(ongoing ? localToday : trip.startDate, hotels);
@@ -153,25 +150,55 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
     })),
   ];
 
-  type PanelKey = 'plan' | 'book' | 'todo' | 'wx';
-  const panels: { key: PanelKey; label: string; count: number; tone?: string }[] = [
-    ...(focusDate ? [{ key: 'plan' as const, label: ongoing ? '今日' : '初日', count: 0 }] : []),
-    { key: 'book', label: '予約', count: 0 },
-    { key: 'todo', label: 'やること', count: todoRows.length, tone: toBook.length || conflicts ? 'warn' : undefined },
-    { key: 'wx', label: '天気', count: 0 },
-  ];
+  // ---- 日付の帯（天気つき）と、選んだ日の予定。タブをやめて「一日」を主役にする ----
+  const days: string[] = [];
+  if (trip.startDate && trip.endDate) for (let d = trip.startDate; d <= trip.endDate && days.length < 62; d = addDays(d, 1)) days.push(d);
+  const wxBy = new Map(tripWx.map((d) => [d.date, d]));
   const qTab = useRoute().query.get('tab');
-  const [panelSel, setPanel] = useState<PanelKey | null>(qTab === 'plan' || qTab === 'book' || qTab === 'todo' || qTab === 'wx' ? qTab : null);
-  const panel: PanelKey = panelSel && panels.some((p) => p.key === panelSel) ? panelSel : panels[0].key;
-  // 画面に収まるまで、タブの中の行数を減らす（縦スクロールなし）
-  const ROWS = [6, 5, 4, 3, 2, 1, 1];
-  const step = useFitStep(ROWS.length - 1, [panel, timeline.length, bookingRows.length, todoRows.length, tripWx.length, focus?.key ?? '', pinned.length]);
+  const [todoOpen, setTodoOpen] = useState(qTab === 'todo');
+  const [daySel, setDaySel] = useState<string | null>(null);
+  const [dayDir, setDayDir] = useState<'' | 'r' | 'l'>('');
+  const day = daySel && days.includes(daySel) ? daySel : focusDate && days.includes(focusDate) ? focusDate : (days[0] ?? '');
+  const pickDay = (d: string) => {
+    if (d === day) return;
+    setDayDir(d > day ? 'r' : 'l');
+    setDaySel(d);
+  };
+  const isFocusDay = !!day && day === focusDate;
+  // 今日（旅行中）は終わった予定を畳み、「いま／次」に出した予定は繰り返さない
+  const dayList = !day ? [] : isFocusDay ? timeline.slice(hiddenBefore).filter((it) => it !== focus) : mergedTimeline(day, plans, flights, hotels);
+  const dayHidden = isFocusDay ? hiddenBefore : 0;
+  const dayCount = isFocusDay ? timeline.length : dayList.length;
+  // 画面に収まるまで、予定の行数を減らす（縦スクロールなし）
+  // 6段目以降: 書類チップを省く → 7段目: 補足の行を省いて詰める → 8段目: 予定の行は「旅程を開く」へ
+  const ROWS = [6, 5, 4, 3, 2, 1, 1, 1, 0];
+  const step = useFitStep(ROWS.length - 1, [day, dayList.length, focus?.key ?? '', pinned.length, todoRows.length, bookingRows.length]);
   const rows = ROWS[step];
-  // いちばん詰めた段階では、すぐ見る書類のチップも省く（「すべて」から開ける）
-  const showChips = step < ROWS.length - 1;
+  const showChips = step < 6;
+  const tight = step >= 7;
+  const restAfter = Math.max(0, dayList.length - rows);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const firstScroll = useRef(true);
+  useEffect(() => {
+    const strip = stripRef.current;
+    const el = strip?.querySelector<HTMLElement>('.ov-day.on');
+    if (!strip || !el) return;
+    const left = el.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2;
+    strip.scrollTo({ left, behavior: firstScroll.current ? 'auto' : 'smooth' });
+    firstScroll.current = false;
+  }, [day, days.length]);
+  const nextFlight = upcomingFlights[0];
+  const bookMain = nextFlight
+    ? (() => {
+        const m = mdw(nextFlight.depDate);
+        return `${m ? `${m.md}(${m.wd}) ` : ''}${nextFlight.depTime || ''} ${nextFlight.fromCode || nextFlight.fromName || ''} → ${nextFlight.toCode || nextFlight.toName || ''}`.trim();
+      })()
+    : hotelList[0]?.name || hotelsSorted[hotelsSorted.length - 1]?.name || '';
+  const todoWarn = toBook.length > 0 || conflicts > 0;
+  const noWxNote = tripWx.length === 0 && isLatLng(trip.lat, trip.lng) && phase.phase === 'upcoming' && phase.daysUntil > 15 ? `天気は${fmtDateShort(addDays(trip.startDate, -15))}頃から` : '';
 
   return (
-    <div className="screen trip-overview">
+    <div className={`screen trip-overview${tight ? ' tight' : ''}`}>
       <NavBar
         over
         title={title}
@@ -187,7 +214,7 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
         }
       />
 
-      <Hero url={photo.url} credit={photo.credit} tone={photo.tone} className="hero-trip">
+      <Hero url={photo.url} credit={photo.credit} tone={photo.tone} className="hero-trip" vt={`trip-${trip.id}`}>
         <div className="hero-head trip-head">
           <div className="hero-main">
             {trip.name !== title && <div className="eyebrow on-photo">{trip.name}</div>}
@@ -275,142 +302,128 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
         </button>
       )}
 
-      {/* 画面を縦にスクロールしないよう、予定・予約・やること・天気はタブで切り替える */}
-      <div className="dash-tabs" role="tablist" aria-label="旅行の情報">
-        {panels.map((p) => (
-          <button key={p.key} role="tab" aria-selected={panel === p.key} className={panel === p.key ? 'on' : ''} onClick={() => setPanel(p.key)}>
-            {p.label}
-            {p.count > 0 && <span className={`count${p.tone ? ' ' + p.tone : ''}`}>{p.count}</span>}
-          </button>
-        ))}
-      </div>
-
-      <section className="dash-panel" role="tabpanel">
-        {panel === 'plan' && focusDate && (
-          <>
-            <div className="panel-head">
-              <span>{ongoing ? '今日' : '初日'} · {fmtDateShort(focusDate)}</span>
-              <button onClick={() => navigate(`/t/${trip.id}/schedule?date=${focusDate}`)}>旅程を開く</button>
-            </div>
-            {timeline.length === 0 ? (
-              <div className="hstack" style={{ justifyContent: 'space-between', padding: '4px 0' }}>
-                <span className="caption">予定はまだありません</span>
-                <button className="btn small secondary" onClick={() => navigate(`/t/${trip.id}/schedule?date=${focusDate}&add=1`)}>
-                  <Icon name="plus" /> 予定を追加
+      {days.length > 0 ? (
+        <>
+          <div className="ov-days" ref={stripRef} aria-label="日付を選ぶ">
+            {days.map((d, i) => {
+              const e = mdw(d);
+              const w = wxBy.get(d);
+              const wl = w ? weatherLabel(w.code) : null;
+              return (
+                <button key={d} className={`ov-day${d === day ? ' on' : ''}${d === localToday ? ' today' : ''}${localToday && d < localToday ? ' done' : ''}`} aria-pressed={d === day} aria-label={`${fmtDate(d)}${wl ? ` ${wl.label} 最高${Math.round(w!.max)}度` : ''}`} onClick={() => pickDay(d)}>
+                  <span className="dp-k">{d === localToday ? '今日' : `${i + 1}日目`}</span>
+                  <span className="dp-d">
+                    {e?.md}
+                    <small>{e?.wd}</small>
+                  </span>
+                  <span className="dp-w">
+                    {wl ? (
+                      <>
+                        <Icon name={wl.icon} />
+                        {Math.round(w!.max)}°
+                      </>
+                    ) : (
+                      <span className="faint">—</span>
+                    )}
+                  </span>
                 </button>
-              </div>
-            ) : (
-              <div className="timeline">
-                {shown.slice(0, rows).map((it) => (
-                  <TimelineRow key={it.key} it={it} nowMin={nowMin} isToday={isToday} />
-                ))}
-                {shown.length === 0 && focus && <span className="caption tl-empty">このあとの予定はありません</span>}
-                {(hiddenBefore > 0 || moreAfter + Math.max(0, shown.length - rows) > 0) && (
-                  <button className="text-btn tl-more" onClick={() => navigate(`/t/${trip.id}/schedule?date=${focusDate}`)}>
-                    {[hiddenBefore > 0 ? `終了 ${hiddenBefore}件` : '', moreAfter + Math.max(0, shown.length - rows) > 0 ? `このあと ${moreAfter + Math.max(0, shown.length - rows)}件` : ''].filter(Boolean).join(' · ')}
-                  </button>
-                )}
-              </div>
-            )}
-          </>
-        )}
+              );
+            })}
+          </div>
 
-        {panel === 'book' && (
-          <>
+          <section className="day-panel" aria-label={`${fmtDate(day)}の予定`}>
             <div className="panel-head">
-              <span>フライト {flights.length} · ホテル {hotels.length}</span>
-              <span className="title-actions">
-                {!readOnly && <button onClick={() => navigate(`/t/${trip.id}/import`)}>資料から追加</button>}
-                <button onClick={() => navigate(`/t/${trip.id}/bookings`)}>すべて</button>
+              <span>
+                {fmtDateShort(day)} · 予定 {dayCount}
+                {noWxNote ? ` · ${noWxNote}` : ''}
               </span>
+              <button onClick={() => navigate(`/t/${trip.id}/schedule?date=${day}`)}>旅程を開く</button>
             </div>
-            {bookingRows.length === 0 ? (
-              <div className="empty-actions">
-                <button className="now-card tap" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
-                  <div className="grow">
-                    <b>フライトとホテルを登録</b>
-                    <div className="caption">便名・時刻・座席、チェックイン・予約番号</div>
-                  </div>
-                  <span className="chev" style={{ color: 'var(--text3)' }}><Icon name="chev" size={16} /></span>
+            <div key={day} className={`day-tl${dayDir ? ` in-${dayDir}` : ''}`}>
+              {dayList.length === 0 && !(isFocusDay && focus) ? (
+                <div className="hstack day-empty">
+                  <span className="caption">{isFocusDay && dayHidden > 0 ? '今日の予定はすべて終わりました' : '予定はまだありません'}</span>
+                  {!readOnly && (
+                    <button className="btn small secondary" onClick={() => navigate(`/t/${trip.id}/schedule?date=${day}&add=1`)}>
+                      <Icon name="plus" /> 予定を追加
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="timeline">
+                  {dayList.slice(0, rows).map((it, k) => (
+                    <div key={it.key} className="tl-pop" style={{ ['--k' as string]: k } as CSSProperties}>
+                      <TimelineRow it={it} nowMin={nowMin} isToday={day === localToday} />
+                    </div>
+                  ))}
+                  {dayList.length === 0 && focus && rows > 0 && <span className="caption tl-empty">このあとの予定はありません</span>}
+                  {(dayHidden > 0 || restAfter > 0) && (
+                    <button className="text-btn tl-more" onClick={() => navigate(`/t/${trip.id}/schedule?date=${day}`)}>
+                      {[dayHidden > 0 ? `終了 ${dayHidden}件` : '', restAfter > 0 ? `このあと ${restAfter}件` : ''].filter(Boolean).join(' · ')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+        </>
+      ) : (
+        <section className="day-panel draft" aria-label="日程">
+          <p className="caption">日程を決めると、一日ごとの予定と天気がここに並びます。</p>
+          {!readOnly && (
+            <button className="btn small" onClick={openTripEdit}>
+              <Icon name="calendar" /> 日程を決める
+            </button>
+          )}
+        </section>
+      )}
+
+      <div className="glance">
+        <button className="glance-tile" onClick={() => navigate(`/t/${trip.id}/bookings`)} aria-label={`予約: フライト${flights.length}件・ホテル${hotels.length}件`}>
+          <span className="gt-k">
+            <Icon name="ticket" /> 予約
+            <span className="gt-c">{flights.length + hotels.length}</span>
+          </span>
+          <b className="gt-v ellipsis">{bookMain || (readOnly ? '未登録' : 'フライト・ホテルを登録')}</b>
+          <span className="gt-s">
+            フライト {flights.length} · ホテル {hotels.length}
+          </span>
+        </button>
+        <button className={`glance-tile${todoWarn ? ' warn' : ''}`} onClick={() => setTodoOpen(true)} aria-label={`やること ${todoRows.length}件`}>
+          <span className="gt-k">
+            <Icon name="checklist" /> やること
+            <span className="gt-c">{todoRows.length}</span>
+          </span>
+          <b className="gt-v ellipsis">{todoRows[0]?.text ?? 'ありません'}</b>
+          <span className="gt-s">{todoRows.length > 1 ? `ほか ${todoRows.length - 1} 件` : todoRows.length ? 'タップで一覧' : '準備は万全です'}</span>
+        </button>
+      </div>
+      {showChips && pinnedChips}
+
+      {todoOpen && (
+        <Sheet title="やること" onClose={() => setTodoOpen(false)}>
+          {todoRows.length === 0 ? (
+            <p className="caption" style={{ margin: '8px 0 16px' }}>
+              いまやることはありません
+            </p>
+          ) : (
+            <div className="list">
+              {todoRows.map((t, i) => (
+                <button key={i} className="row" onClick={() => navigate(t.go)}>
+                  <span className={`dot-status${t.tone ? ' ' + t.tone : ''}`} />
+                  <div className="grow label ellipsis">{t.text}</div>
+                  <span className="chev">
+                    <Icon name="chev" />
+                  </span>
                 </button>
-                {!readOnly && (
-                  <button className="now-card tap" onClick={() => navigate(`/t/${trip.id}/import`)}>
-                    <div className="grow">
-                      <b>資料を読み込む</b>
-                      <div className="caption">旅程表・予約確認書のPDFや画像から一括登録</div>
-                    </div>
-                    <span className="chev" style={{ color: 'var(--text3)' }}><Icon name="chev" size={16} /></span>
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="res-stack">
-                {bookingRows.slice(0, rows).map((r) => r.node)}
-                {bookingRows.length > rows && showChips && (
-                  <button className="text-btn tl-more left" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
-                    ほか {bookingRows.length - rows} 件
-                  </button>
-                )}
-              </div>
-            )}
-            {showChips && pinnedChips}
-          </>
-        )}
-
-        {panel === 'todo' && (
-          <>
-            {todoRows.length === 0 ? (
-              <p className="caption" style={{ margin: '8px 0' }}>いまやることはありません</p>
-            ) : (
-              <div className="list">
-                {todoRows.slice(0, rows).map((t, i) => (
-                  <button key={i} className="row" onClick={() => navigate(t.go)}>
-                    <span className={`dot-status${t.tone ? ' ' + t.tone : ''}`} />
-                    <div className="grow label ellipsis">{t.text}</div>
-                    <span className="chev"><Icon name="chev" /></span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {todoRows.length > rows && (
-              <button className="text-btn tl-more left" onClick={() => navigate(`/t/${trip.id}/packing?tab=tasks`)}>
-                ほか {todoRows.length - rows} 件
-              </button>
-            )}
-          </>
-        )}
-
-        {panel === 'wx' && (
-          <>
-            {tripWx.length > 0 ? (
-              <div className="wx">
-                {tripWx.map((d) => {
-                  const w = weatherLabel(d.code);
-                  const e = mdw(d.date);
-                  return (
-                    <div key={d.date} className={d.date === localToday ? 'in' : ''} aria-label={`${fmtDate(d.date)} ${w.label} 最高${Math.round(d.max)}度 最低${Math.round(d.min)}度`}>
-                      <span className="wx-d">{e?.md}<small>({e?.wd})</small></span>
-                      <span className="wx-t">
-                        <Icon name={w.icon} />
-                        <b>{Math.round(d.max)}°</b>
-                        <span className="faint">{Math.round(d.min)}°</span>
-                      </span>
-                      {d.rain !== null && <span className="rain">{d.rain}%</span>}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="caption hstack" style={{ margin: '8px 0', gap: 6 }}>
-                <Icon name="cloudsun" size={16} />
-                {isLatLng(trip.lat, trip.lng) && phase.phase === 'upcoming' && phase.daysUntil > 15
-                  ? `天気予報は出発の約2週間前（${fmtDateShort(addDays(trip.startDate, -15))}頃）から表示されます`
-                  : '旅行中の天気予報はまだありません'}
-              </p>
-            )}
-          </>
-        )}
-      </section>
+              ))}
+            </div>
+          )}
+          <button className="text-btn" style={{ margin: '10px 0 4px' }} onClick={() => navigate(`/t/${trip.id}/packing?tab=tasks`)}>
+            タスクと持ち物を開く
+          </button>
+        </Sheet>
+      )}
     </div>
   );
 }
