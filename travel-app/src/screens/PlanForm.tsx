@@ -149,6 +149,7 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
     setShiftNote(`${label}にずらしました${next.startTime ? `（${before.startTime || '—'} → ${next.startTime}）` : ''}${moved}`);
   };
   const canShift = (min: number) => {
+    if (!d.date) return false;
     const next = shiftPlanTimes(d, min);
     if (min % 1440 !== 0 && toMinutes(d.startTime) === null) return false;
     return inTrip(next.date) || !inTrip(d.date);
@@ -225,7 +226,9 @@ export function PlanForm({ plan, date, dayPlans, onClose, mapApp }: { plan?: Pla
               id="pf-date"
               title="日付"
               value={d.date}
-              onChange={(v) => v && set('date', v)}
+              onChange={(v) => set('date', v)}
+              placeholder="日付未定（行きたい場所に残す）"
+              allowClear
               format={(x) => (dayNo(x) ? `${dayNo(x)}日目 · ${fmtDate(x)}` : fmtDate(x, true))}
               min={days.length && inTrip(d.date) ? trip.startDate : undefined}
               max={days.length && inTrip(d.date) ? trip.endDate : undefined}

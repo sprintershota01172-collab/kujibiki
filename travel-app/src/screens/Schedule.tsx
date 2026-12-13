@@ -19,6 +19,7 @@ import { useAsync, useTripRows } from '../ui/hooks';
 import { Icon, type IconName } from '../ui/Icon';
 import { navigate, useRoute } from '../ui/router';
 import { errorText, useToast } from '../ui/toast';
+import { useDaySwipe } from '../ui/daySwipe';
 import { PlanForm } from './PlanForm';
 import { ScheduleViewSwitch, SyncBadge, useTripCtx } from './TripShell';
 
@@ -30,7 +31,7 @@ function PlanCard({ plan, warnings, onOpen, readOnly, pos }: { plan: Plan; warni
   const kind = nodeKind('plan', plan.type);
   const style = { transform: CSS.Transform.toString(transform), transition };
   return (
-    <div ref={setNodeRef} style={style} className={`it-row ${kind}${pos.first ? ' first' : ''}${pos.last ? ' last' : ''}${isDragging ? ' dragging' : ''}${plan.visited ? ' visited' : ''}`}>
+    <div ref={setNodeRef} style={style} className={`it-row ${kind}${pos.first ? ' first' : ''}${pos.last ? ' last' : ''}${isDragging ? ' dragging' : ''}${plan.visited ? ' visited' : ''}${plan.needsBooking ? (plan.booked ? ' bk-done' : ' bk-need') : ''}`}>
       <div className="it-line plan-card">
         <button className="it-main" onClick={onOpen} aria-label={`${plan.title}を開く`}>
           <span className="it-time">
@@ -49,7 +50,7 @@ function PlanCard({ plan, warnings, onOpen, readOnly, pos }: { plan: Plan; warni
             {plan.address && <span className="caption ellipsis">{plan.address.split(',')[0]}</span>}
             <span className="tags">
               {plan.visited && <span className="badge ok"><Icon name="check" stroke={2.5} />訪問済</span>}
-              {plan.needsBooking && (plan.booked ? <span className="badge ok">予約済</span> : <span className="badge danger">要予約</span>)}
+              {plan.needsBooking && (plan.booked ? <span className="badge bk-done"><Icon name="check" stroke={2.5} />予約済</span> : <span className="badge bk-need">要予約</span>)}
               {plan.favorite && <span className="badge gold"><Icon name="star" fill />お気に入り</span>}
               {plan.bookingRef && <span className="badge">#{plan.bookingRef}</span>}
               {plan.cost !== null && <span className="badge">{fmtMoney(plan.cost, plan.currency)}</span>}
@@ -161,7 +162,7 @@ export default function Schedule() {
   const [date, setDate] = useState<string>(initial && days.includes(initial) ? initial : (days[0] ?? ''));
   const [editing, setEditing] = useState<Plan | 'new' | null>(query.get('add') ? 'new' : null);
   const [dir, setDir] = useState<'next' | 'prev' | ''>('');
-  const swipe = useRef<{ x: number; y: number; at: number } | null>(null);
+  const swipeRef = useRef<HTMLDivElement>(null);
   const wx = useAsync(async () => (trip.lat !== null && trip.lng !== null ? getWeather(trip.lat, trip.lng) : null), [trip.lat, trip.lng]);
 
   const openId = query.get('open');
@@ -190,7 +191,10 @@ export default function Schedule() {
   }, [date]);
 
   const dayPlans = useMemo(() => sortPlans(plans.filter((p) => p.date === date)), [plans, date]);
-  const outside = plans.filter((p) => !days.includes(p.date));
+  // 日付未定の観光・お店は「行きたい場所」に並ぶので警告にしない
+  const isPlace = (p: Plan) => p.type === 'sightseeing' || p.type === 'restaurant' || p.type === 'shopping';
+  const wishCount = plans.filter((p) => !p.date && isPlace(p)).length;
+  const outside = plans.filter((p) => !days.includes(p.date) && !(!p.date && isPlace(p)));
   const { warnings, segments } = useMemo(() => analyzeDay(dayPlans, trip.moveMode), [dayPlans, trip.moveMode]);
   const bookings = bookingItemsForDate(date, flights, hotels);
   const dayWx = wx.data?.data.days.find((d) => d.date === date);
@@ -219,6 +223,14 @@ export default function Schedule() {
     await Promise.all(sorted.map((p, i) => updateRecord('plans', p.id, { order: (i + 1) * 1000 })));
     toast.show('時刻順に並べ替えました');
   };
+
+  const curIdx = days.indexOf(date);
+  useDaySwipe(swipeRef, {
+    canPrev: curIdx > 0,
+    canNext: curIdx >= 0 && curIdx < days.length - 1,
+    onPrev: () => { setDir('prev'); setDate(days[curIdx - 1]); },
+    onNext: () => { setDir('next'); setDate(days[curIdx + 1]); },
+  });
 
   if (!days.length)
     return (
@@ -252,21 +264,6 @@ export default function Schedule() {
     while (bi < timedBookings.length) entries.push({ type: 'booking', it: timedBookings[bi++] });
   }
   const pos = (k: number): RowPos => ({ first: k === 0, last: k === entries.length - 1 && !tonight });
-
-  const onTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0];
-    const el = e.target as HTMLElement;
-    swipe.current = el.closest('.handle, .chips, .day-strip, a') ? null : { x: t.clientX, y: t.clientY, at: Date.now() };
-  };
-  const onTouchEnd = (e: React.TouchEvent) => {
-    const s0 = swipe.current;
-    swipe.current = null;
-    if (!s0 || document.querySelector('.plan-card.dragging, .it-row.dragging')) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - s0.x;
-    const dy = t.clientY - s0.y;
-    if (Date.now() - s0.at < 700 && Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.8) go(dx < 0 ? 1 : -1);
-  };
 
   return (
     <div className="screen schedule">
@@ -314,7 +311,7 @@ export default function Schedule() {
         })}
       </div>
 
-      <div className="itin-wrap" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div className="itin-wrap" ref={swipeRef}>
         <div key={date} className={`itin-day ${dir}`}>
           <div className="day-head">
             <div style={{ minWidth: 0 }}>
@@ -403,6 +400,12 @@ export default function Schedule() {
       {!readOnly && dayPlans.length > 1 && <p className="caption faint itin-hint">右端のつまみで並べ替え · 左右にスワイプで日付を移動</p>}
       {!readOnly && dayPlans.length <= 1 && days.length > 1 && <p className="caption faint itin-hint">左右にスワイプで日付を移動</p>}
 
+      {wishCount > 0 && (
+        <button className="wish-link" onClick={() => navigate(`/t/${trip.id}/spots?f=undated`)}>
+          <Icon name="landmark" /> 日付未定の行きたい場所 {wishCount}件
+          <Icon name="chev" />
+        </button>
+      )}
       {outside.length > 0 && (
         <div className="banner warn" style={{ marginTop: 16 }}>
           <Icon name="alert" />

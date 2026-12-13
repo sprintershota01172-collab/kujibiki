@@ -66,8 +66,8 @@ const TABS: { key: string; label: string; icon: IconName; also?: string[] }[] = 
 ];
 
 export const MORE: { key: string; label: string; icon: IconName; desc: string }[] = [
+  { key: 'spots', label: '行きたい場所', icon: 'landmark', desc: 'スポット・お店のリストと予約状況' },
   { key: 'import', label: '資料を読み込む', icon: 'upload', desc: 'PDF・画像から自動登録' },
-  { key: 'spots', label: '観光・グルメ', icon: 'landmark', desc: '行きたい場所と予約状況' },
   { key: 'packing', label: '持ち物・準備', icon: 'checklist', desc: 'チェックリストとやること' },
   { key: 'docs', label: '書類', icon: 'folder', desc: 'パスポート・eチケット・保険' },
   { key: 'journal', label: '旅の記録', icon: 'book', desc: '写真・感想・評価' },
