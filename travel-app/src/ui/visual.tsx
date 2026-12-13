@@ -1,7 +1,7 @@
 /**
  * ブランドの見た目を担う共通部品（写真の大判ビジュアル・搭乗券・日付の組版）。
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { fmtDuration, fmtRangeCompact, isValidDate, offsetLabel } from '../lib/dates';
 import { findPhoto, type AutoPhoto, type PhotoKind } from '../lib/photos';
 import { flightTiming } from '../lib/schedule';
@@ -83,7 +83,7 @@ export function PhotoCredit({ p, className = '' }: { p: AutoPhoto; className?: s
 /**
  * 大判ビジュアル。写真が無いときは無関係な画像を出さず、旅の色（無地のグラデーション）を敷く。
  */
-export function Hero({ url, credit, tone, className = '', onOpen, openLabel, children }: { url: string | null; credit?: AutoPhoto | null; tone?: string; className?: string; onOpen?: () => void; openLabel?: string; children?: ReactNode }) {
+export function Hero({ url, credit, tone, className = '', onOpen, openLabel, vt, children }: { url: string | null; credit?: AutoPhoto | null; tone?: string; className?: string; onOpen?: () => void; openLabel?: string; /** 画面の切り替えで形を変えてつなぐ名前（View Transitions） */ vt?: string; children?: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -92,7 +92,7 @@ export function Hero({ url, credit, tone, className = '', onOpen, openLabel, chi
   }, [url]);
   const show = url && !failed;
   return (
-    <section className={`hero ${show ? 'has-photo' : 'no-photo'} ${className}`}>
+    <section className={`hero ${show ? 'has-photo' : 'no-photo'} ${className}`} style={vt ? ({ viewTransitionName: vt } as CSSProperties) : undefined}>
       <div className="hero-media" aria-hidden="true" style={tone ? { backgroundImage: tone } : undefined}>
         {show && <img src={url} alt="" className={loaded ? 'in' : ''} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} decoding="async" referrerPolicy="no-referrer" />}
       </div>

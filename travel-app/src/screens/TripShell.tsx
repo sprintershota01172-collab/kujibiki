@@ -266,11 +266,13 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
       );
   }
   const inMore = MORE.some((m) => m.key === tab);
+  const tabIdx = TABS.findIndex((t) => tab === t.key || !!t.also?.includes(tab));
+  const pillIdx = tabIdx >= 0 ? tabIdx : inMore ? TABS.length : -1;
 
   return (
     <TripCtx.Provider value={{ trip, readOnly }}>
       <div className="trip-layout">
-        <div className={`tabbar${tab === 'ai' || tab === 'import' ? ' hide-mobile' : ''}`}>
+        <div data-pill={pillIdx >= 0 ? '1' : undefined} className={`tabbar${tab === 'ai' || tab === 'import' ? ' hide-mobile' : ''}`}>
           <div className="rail-title">
             <button onClick={() => navigate('/')}>
               <Icon name="back" /> 旅行一覧
@@ -279,6 +281,8 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
             <small>{trip.destination}</small>
           </div>
           <nav aria-label="旅行メニュー">
+            {/* スマホ幅: 選んだタブの丸い背景がタブ間をすべって移動する */}
+            {pillIdx >= 0 && <span className="tab-pill" aria-hidden="true" style={{ ['--i' as string]: pillIdx }} />}
             {TABS.map((t) => {
               const also = !!t.also?.includes(tab);
               const on = tab === t.key || also;
