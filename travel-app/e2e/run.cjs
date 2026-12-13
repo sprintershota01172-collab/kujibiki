@@ -578,6 +578,21 @@ function check(name, ok, detail = '') {
     await shot('16-offline');
     await ctx.setOffline(false);
 
+    // 8b. サンプル旅行（ハワイ）: 設定から追加 → ホームにお知らせ → 削除しても自分の旅行は残る
+    await page.goto(`${base}#/settings`);
+    await page.getByRole('button', { name: /ハワイのサンプルを追加/ }).click();
+    await page.locator('.trip-head-v11 h1').filter({ hasText: 'ホノルル' }).waitFor({ timeout: 8000 });
+    const sampleTrips = (await readDb(page, 'trips')).filter((t) => t._sample === 1 && t.deleted !== 1);
+    const samplePlans = (await readDb(page, 'plans')).filter((p) => sampleTrips[0] && p.tripId === sampleTrips[0].id);
+    check('サンプル: ハワイの旅行を追加（予定・フライト・ホテル付き）', sampleTrips.length === 1 && samplePlans.length > 10, `${sampleTrips.length} trip / ${samplePlans.length} plans`);
+    await page.goto(`${base}#/`);
+    await page.locator('.sample-note').waitFor({ timeout: 5000 });
+    check('サンプル: ホームに「サンプルの旅行が入っています」', await page.locator('.sample-note').isVisible());
+    await page.locator('.sample-note').getByRole('button', { name: '削除' }).click();
+    await page.locator('.sample-note').waitFor({ state: 'detached', timeout: 5000 });
+    const afterTrips = (await readDb(page, 'trips')).filter((t) => t.deleted !== 1);
+    check('サンプル: 削除するとサンプルだけ消え、自分の旅行は残る', !afterTrips.some((t) => t._sample === 1) && afterTrips.some((t) => t.id === tripId), afterTrips.map((t) => t.name).join(' / '));
+
     // 9. PC幅のレイアウト
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto(`${base}#/t/${tripId}`);

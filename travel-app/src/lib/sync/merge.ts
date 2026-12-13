@@ -1,6 +1,6 @@
 /** 3-wayマージ。どちらの変更も失わないよう、衝突したフィールドは記録して返す。 */
 
-export const META_KEYS = new Set(['id', 'tripId', 'createdAt', 'updatedAt', 'updatedBy', '_dirty', '_ver', '_base', '_shared', '_role', '_lastRev', '_uploaded']);
+export const META_KEYS = new Set(['id', 'tripId', 'createdAt', 'updatedAt', 'updatedBy', '_dirty', '_ver', '_base', '_shared', '_role', '_lastRev', '_uploaded', '_sample']);
 
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;

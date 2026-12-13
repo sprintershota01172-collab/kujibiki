@@ -1,6 +1,6 @@
 import type { IconName } from '../ui/Icon';
 import { PLAN_LABEL } from './labels';
-import { diffDays, fmtDuration, isValidDate, isValidTime, toMinutes, zonedToUtc } from './dates';
+import { addDays, diffDays, fmtDuration, isValidDate, isValidTime, toMinutes, zonedToUtc } from './dates';
 import { distanceKm, estimateMinutes, fmtKm, isLatLng, MODE_LABEL, suggestMode } from './geo';
 import type { Flight, Hotel, MoveMode, Plan } from './types';
 
@@ -196,4 +196,19 @@ export function mergedTimeline(date: string, plans: Plan[], flights: Flight[], h
 /** その夜に泊まるホテル */
 export function hotelForNight(date: string, hotels: Hotel[]): Hotel | undefined {
   return hotels.find((h) => isValidDate(h.checkInDate) && isValidDate(h.checkOutDate) && date >= h.checkInDate && date < h.checkOutDate);
+}
+
+/**
+ * 宿泊先が決まっていない夜（旅行の初日〜最終日の前日）。
+ * 夜をまたぐ便（出発日より後の日付に着く便）で機内にいる夜は、ホテルがなくても数えない。
+ */
+export function uncoveredNights(startDate: string, endDate: string, hotels: Hotel[], flights: Pick<Flight, 'depDate' | 'arrDate'>[] = []): string[] {
+  if (!isValidDate(startDate) || !isValidDate(endDate)) return [];
+  const out: string[] = [];
+  for (let d = startDate; d < endDate; d = addDays(d, 1)) {
+    if (hotelForNight(d, hotels)) continue;
+    if (flights.some((f) => isValidDate(f.depDate) && isValidDate(f.arrDate) && f.depDate <= d && d < f.arrDate)) continue;
+    out.push(d);
+  }
+  return out;
 }

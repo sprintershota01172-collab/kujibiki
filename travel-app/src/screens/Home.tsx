@@ -9,6 +9,8 @@ import type { Flight, Hotel, Plan, Trip } from '../lib/types';
 import { useNow } from '../ui/hooks';
 import { Icon, type IconName } from '../ui/Icon';
 import { navigate } from '../ui/router';
+import { useToast } from '../ui/toast';
+import { addHawaiiSample, removeSamples } from '../lib/sample';
 import { mdw, tripDatesLine, useTripPhoto } from '../ui/visual';
 import { TripForm } from './TripForm';
 
@@ -189,8 +191,10 @@ export function Home() {
   const [creating, setCreating] = useState(false);
   const pending = useLiveQuery(() => db.trips.count(), []);
   const now = useNow(60000);
+  const toast = useToast();
 
   const list = data ?? [];
+  const samples = list.filter((d) => d.trip._sample === 1);
   const withPhase = list.map((d) => ({ d, p: tripPhase(d.trip, now) }));
   const ongoing = withPhase.filter((x) => x.p.phase === 'ongoing');
   const upcoming = withPhase.filter((x) => x.p.phase === 'upcoming' || x.p.phase === 'draft').sort((a, b) => (a.d.trip.startDate || '9999').localeCompare(b.d.trip.startDate || '9999'));
@@ -253,9 +257,28 @@ export function Home() {
           <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => navigate('/import')}>
             <Icon name="upload" /> 資料（PDF・画像）から旅行をつくる
           </button>
+          <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => void addHawaiiSample().then((id) => navigate(`/t/${id}`))}>
+            <Icon name="sparkle" /> ハワイのサンプルを見る
+          </button>
         </section>
       ) : (
         <>
+          {samples.length > 0 && (
+            <div className="sample-note" role="note">
+              <Icon name="sparkle" size={16} />
+              <span className="grow">サンプルの旅行が入っています</span>
+              <button
+                className="text-btn"
+                onClick={async () => {
+                  if (!window.confirm('サンプルの旅行を削除しますか？（自分で作った旅行は消えません）')) return;
+                  await removeSamples();
+                  toast.show('サンプルを削除しました');
+                }}
+              >
+                削除
+              </button>
+            </div>
+          )}
           {focus && <FocusCard d={focus.d} now={now} />}
           {coming.length > 0 && (
             <section className="home-sec">

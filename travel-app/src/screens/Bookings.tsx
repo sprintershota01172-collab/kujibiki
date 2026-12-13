@@ -6,7 +6,7 @@ import { isLatLng, placeUrl, safeUrl, telUrl } from '../lib/geo';
 import { fmtMoney, PLAN_LABEL } from '../lib/labels';
 import { syncLinkedExpense } from '../lib/linkedExpense';
 import { createRecord, removeRecord, restoreRecord, updateRecord } from '../lib/repo';
-import { flightTiming, validateFlight } from '../lib/schedule';
+import { flightTiming, uncoveredNights, validateFlight } from '../lib/schedule';
 import type { Flight, Hotel } from '../lib/types';
 import { clean, parseAmount, validateMoney, validateTimes, validateUrl, type Errors } from '../lib/validate';
 import { AttachmentField } from '../ui/attachments';
@@ -459,9 +459,7 @@ export default function Bookings() {
     .sort((a, b) => Number(a.booked) - Number(b.booked) || (a.date || '9').localeCompare(b.date || '9') || a.startTime.localeCompare(b.startTime));
 
   // ホテル未登録の夜を検出（複数ホテルを移動する旅行向け）
-  const nights: string[] = [];
-  if (isValidDate(trip.startDate) && isValidDate(trip.endDate)) for (let d = trip.startDate; d < trip.endDate; d = addDays(d, 1)) nights.push(d);
-  const uncovered = hotels.length ? nights.filter((n) => !hotels.some((h) => n >= h.checkInDate && n < h.checkOutDate)) : [];
+  const uncovered = hotels.length ? uncoveredNights(trip.startDate, trip.endDate, hotels, flights) : [];
 
   const sortedFlights = [...flights].sort((x, y) => (flightTiming(x).depUtc ?? 0) - (flightTiming(y).depUtc ?? 0));
   const sortedHotels = [...hotels].sort((x, y) => x.checkInDate.localeCompare(y.checkInDate));

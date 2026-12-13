@@ -24,7 +24,7 @@ export interface Remote {
   uploadBlob(tripId: ID, id: ID, blob: Blob): Promise<void>;
 }
 
-const LOCAL_ONLY = ['_dirty', '_ver', '_base', '_shared', '_role', '_lastRev', '_uploaded'] as const;
+const LOCAL_ONLY = ['_dirty', '_ver', '_base', '_shared', '_role', '_lastRev', '_uploaded', '_sample'] as const;
 
 /** サーバーへ送るデータ（ローカル専用フィールドを除く） */
 export function toData(rec: object): Record<string, unknown> {
