@@ -81,7 +81,7 @@ export default function Notifications() {
 
       <div className="section-title" style={{ marginTop: 8 }}>確実に通知を受け取る</div>
       <div className="card">
-        <p style={{ margin: '0 0 10px', lineHeight: 1.55, fontSize: 14 }}>
+        <p style={{ margin: '0 0 10px', lineHeight: 1.55, fontSize: 12 }}>
           カレンダーに登録すると、アプリを閉じていても<b>iPhoneのカレンダーが通知</b>します（予定を変えたら再度書き出し）。
         </p>
         <button className="btn" onClick={exportIcs}>

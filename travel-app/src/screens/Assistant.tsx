@@ -303,7 +303,7 @@ export default function Assistant() {
       {ready && (
         <label className="row tight" style={{ cursor: 'pointer' }}>
           <input type="checkbox" className="check" checked={share} onChange={(e) => { setShare(e.target.checked); void setKV('aiShareDetails', e.target.checked); }} />
-          <div className="grow"><div className="label" style={{ fontSize: 13 }}>予約番号・支払い・やることもAIに送る</div><div className="sub">オフのときは目的地・日程・予定・ホテル・フライトの時刻だけを送ります。パスポートなどの書類は送りません。</div></div>
+          <div className="grow"><div className="label" style={{ fontSize: 11.5 }}>予約番号・支払い・やることもAIに送る</div><div className="sub">オフのときは目的地・日程・予定・ホテル・フライトの時刻だけを送ります。パスポートなどの書類は送りません。</div></div>
         </label>
       )}
       <div className="chat">

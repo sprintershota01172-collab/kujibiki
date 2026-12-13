@@ -418,7 +418,7 @@ export default function Documents() {
           {sorted.map((d) => (
             <div key={d.id} className="row indent">
               <Glyph icon={DOC_LABEL[d.type].icon} />
-              <button className="grow" style={{ textAlign: 'left', minHeight: 44 }} onClick={() => setOpen(d)}>
+              <button className="grow" style={{ textAlign: 'left', minHeight: 36 }} onClick={() => setOpen(d)}>
                 <div className="label ellipsis">{d.title}</div>
                 <div className="sub">{d.pinned && <span className="badge accent" style={{ marginRight: 6, height: 18 }}>すぐ見る</span>}{DOC_LABEL[d.type].label} · ファイル{d.attachmentIds.length}件</div>
               </button>

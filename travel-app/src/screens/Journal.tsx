@@ -129,7 +129,7 @@ export default function Journal() {
 
       <div className="card">
         <div className="hstack" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <b style={{ fontSize: 15 }}>旅の評価</b>
+          <b style={{ fontSize: 13 }}>旅の評価</b>
           <Stars value={trip.rating} readOnly={readOnly} onChange={(v) => void saveTrip({ rating: v })} />
         </div>
         <textarea

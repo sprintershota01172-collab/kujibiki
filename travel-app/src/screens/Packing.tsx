@@ -161,7 +161,7 @@ function TaskList() {
           const overdue = !t.done && t.due && t.due < today;
           return (
             <div key={t.id} className="row tight">
-              <button aria-label={`${t.title}を${t.done ? '未完了' : '完了'}にする`} disabled={readOnly} onClick={() => void updateRecord('tasks', t.id, { done: !t.done })} style={{ minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', marginLeft: -8 }}>
+              <button aria-label={`${t.title}を${t.done ? '未完了' : '完了'}にする`} disabled={readOnly} onClick={() => void updateRecord('tasks', t.id, { done: !t.done })} style={{ minWidth: 38, minHeight: 34, display: 'grid', placeItems: 'center', marginLeft: -8 }}>
                 <Check on={t.done} />
               </button>
               <div className="grow">
@@ -213,7 +213,7 @@ function SouvenirList() {
           <div className="hstack">
             <input className="input" style={{ flex: 1, minWidth: 0 }} placeholder="渡す相手" value={forWhom} maxLength={60} onChange={(e) => setForWhom(e.target.value)} aria-label="渡す相手" />
             <input className="input" style={{ width: 110 }} inputMode="decimal" placeholder={`予算 ${trip.localCurrency}`} value={price} onChange={(e) => setPrice(e.target.value)} aria-label="予算" />
-            <button className="btn small" type="submit" disabled={!name.trim()} style={{ minHeight: 44 }}>追加</button>
+            <button className="btn small" type="submit" disabled={!name.trim()} style={{ minHeight: 38 }}>追加</button>
           </div>
         </form>
       )}
@@ -222,7 +222,7 @@ function SouvenirList() {
         {list.length === 0 && <div className="row muted"><Icon name="gift" size={18} />お土産リストは空です</div>}
         {list.map((i) => (
           <div key={i.id} className="row tight">
-            <button aria-label={`${i.name}を${i.checked ? '未購入' : '購入済み'}にする`} aria-pressed={i.checked} disabled={readOnly} onClick={() => void updateRecord('packing', i.id, { checked: !i.checked })} style={{ minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', marginLeft: -8 }}>
+            <button aria-label={`${i.name}を${i.checked ? '未購入' : '購入済み'}にする`} aria-pressed={i.checked} disabled={readOnly} onClick={() => void updateRecord('packing', i.id, { checked: !i.checked })} style={{ minWidth: 38, minHeight: 34, display: 'grid', placeItems: 'center', marginLeft: -8 }}>
               <Check on={i.checked} />
             </button>
             <div className="grow" style={{ minWidth: 0 }}>
@@ -289,7 +289,7 @@ export default function Packing() {
           {items.length > 0 && (
             <div className="card">
               <div className="hstack" style={{ justifyContent: 'space-between' }}>
-                <b style={{ fontSize: 15 }}>準備完了 {pct}%</b>
+                <b style={{ fontSize: 13 }}>準備完了 {pct}%</b>
                 <span className="caption">{phase.phase === 'upcoming' ? `出発まであと${phase.daysUntil}日 · ` : ''}残り{items.length - done}件</span>
               </div>
               <div className="progress ok" style={{ marginTop: 8 }}><span style={{ width: `${pct}%` }} /></div>
@@ -357,10 +357,10 @@ export default function Packing() {
                   {!folded && <div className="list">
                     {list.map((i) => (
                       <div key={i.id} className="row tight">
-                        <button aria-label={`${i.name}を${i.checked ? '未チェック' : 'チェック'}にする`} aria-pressed={i.checked} disabled={readOnly} onClick={() => void updateRecord('packing', i.id, { checked: !i.checked })} style={{ minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', marginLeft: -8 }}>
+                        <button aria-label={`${i.name}を${i.checked ? '未チェック' : 'チェック'}にする`} aria-pressed={i.checked} disabled={readOnly} onClick={() => void updateRecord('packing', i.id, { checked: !i.checked })} style={{ minWidth: 38, minHeight: 34, display: 'grid', placeItems: 'center', marginLeft: -8 }}>
                           <Check on={i.checked} />
                         </button>
-                        <button className="grow" style={{ textAlign: 'left', minHeight: 44 }} onClick={() => setEdit(i)}>
+                        <button className="grow" style={{ textAlign: 'left', minHeight: 34 }} onClick={() => setEdit(i)}>
                           <div className="label" style={i.checked ? { textDecoration: 'line-through', textDecorationColor: 'var(--text3)', color: 'var(--text3)' } : undefined}>
                             {i.name}{i.qty > 1 && <span className="muted"> ×{i.qty}</span>}
                           </div>
