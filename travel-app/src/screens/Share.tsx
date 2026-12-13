@@ -8,6 +8,9 @@ import { removeRecord, restoreRecord, updateRecord } from '../lib/repo';
 import type { Member } from '../lib/sync/cloud';
 import { getSyncStatus, startSharing, stopSharingLocal, subscribeSync, syncNow, syncVersion } from '../lib/sync/manager';
 import { exportTrip } from '../lib/transfer';
+import { buildPartnerBundle, encodePartner, MAX_LINK } from '../lib/partner';
+import { getKV, setKV } from '../lib/db';
+import { navigate } from '../ui/router';
 import { exportOpenJson } from '../lib/openExport';
 import type { ConflictLog, Role } from '../lib/types';
 import { Empty, Field, Segmented } from '../ui/form';
@@ -290,12 +293,100 @@ function CloudSection() {
   );
 }
 
+/** クラウドなしで、リンク（またはファイル）を送り合って同じ旅行プランを持つ */
+function PartnerSection() {
+  const { trip } = useTripCtx();
+  const toast = useToast();
+  const [busy, setBusy] = useState<'' | 'link' | 'file'>('');
+  const sentAt = useLiveQuery(() => getKV<number>(`partnerSent:${trip.id}`, 0), [trip.id]) ?? 0;
+  const safe = trip.name.replace(/[\\/:*?"<>|]/g, '_').slice(0, 40) || 'trip';
+  const make = async () => encodePartner(await buildPartnerBundle(trip.id));
+  const sendFile = async (code?: string) => {
+    const r = await shareOrDownload(new Blob([code ?? (await make())], { type: 'text/plain' }), `${safe}.tabi`);
+    if (r !== 'cancelled') {
+      await setKV(`partnerSent:${trip.id}`, Date.now());
+      toast.show('旅行プランのファイルを用意しました');
+    }
+  };
+  const sendLink = async () => {
+    setBusy('link');
+    try {
+      const code = await make();
+      const url = `${location.origin}${location.pathname}#/receive?d=${code}`;
+      if (url.length > MAX_LINK) {
+        toast.show('データが多いのでファイルで送ります');
+        await sendFile(code);
+        return;
+      }
+      const text = `「${trip.name}」の旅行プランを送ります。タビで開いてください。`;
+      let done = false;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'タビ 旅行プラン', text, url });
+          done = true;
+        } catch (e) {
+          if ((e as Error).name === 'AbortError') return;
+        }
+      }
+      if (!done) {
+        await navigator.clipboard?.writeText(url);
+        toast.show('共有リンクをコピーしました。LINEなどに貼り付けて送ってください');
+      }
+      await setKV(`partnerSent:${trip.id}`, Date.now());
+    } catch (e) {
+      toast.show(errorText(e), { kind: 'error' });
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <>
+      <div className="section-title">
+        <span>パートナーと共有</span>
+        {sentAt > 0 && <small>前回送った: {fmtDateTime(sentAt)}</small>}
+      </div>
+      <div className="card partner-card">
+        <p className="caption" style={{ margin: '0 0 10px' }}>
+          リンクを送るだけで、相手の端末にこの旅行が入ります。相手が予定を直して送り返すと、届いたリンクを開くだけで<b>新しく更新された方が自動でまとまります</b>（削除も反映）。アカウント登録は不要で、データはどこのサーバーにも保存されません。
+        </p>
+        <div className="partner-actions">
+          <button className="btn" onClick={sendLink} disabled={!!busy}>
+            {busy === 'link' ? <span className="spinner" /> : <><Icon name="link" /> リンクで送る</>}
+          </button>
+          <button
+            className="btn secondary"
+            disabled={!!busy}
+            onClick={async () => {
+              setBusy('file');
+              try {
+                await sendFile();
+              } catch (e) {
+                toast.show(errorText(e), { kind: 'error' });
+              } finally {
+                setBusy('');
+              }
+            }}
+          >
+            {busy === 'file' ? <span className="spinner" /> : <><Icon name="share" /> ファイルで送る</>}
+          </button>
+        </div>
+        <button className="link-btn" style={{ marginTop: 6 }} onClick={() => navigate('/receive')}>
+          <Icon name="download" /> 届いたリンク・ファイルを受け取る
+        </button>
+        <p className="caption faint" style={{ margin: '6px 0 0' }}>
+          パスポートなどの書類・添付ファイルは送りません。予約番号は含まれるので、信頼できる相手にだけ送ってください。ホーム画面に追加したアプリで使っている場合は、届いたリンクをコピーして「受け取る」に貼り付けると、アプリの方に入ります。
+        </p>
+      </div>
+    </>
+  );
+}
+
 export default function Share() {
   const { trip } = useTripCtx();
   const toast = useToast();
   return (
     <div className="screen">
-      <TripHeader title="共有・メンバー" />
+      <TripHeader title="パートナーと共有" />
 
       <div className="section-title" style={{ marginTop: 8 }}>
         <span>旅のメンバー</span>
@@ -317,7 +408,9 @@ export default function Share() {
         <p className="caption" style={{ margin: '10px 0 0' }}>アプリのアカウントを持っていない同行者も登録できます。</p>
       </div>
 
-      <div className="section-title">クラウド共有</div>
+      <PartnerSection />
+
+      <div className="section-title">クラウド共有（リアルタイム）</div>
       <CloudSection />
       <Conflicts />
 

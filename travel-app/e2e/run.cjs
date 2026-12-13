@@ -635,6 +635,8 @@ function check(name, ok, detail = '') {
       // 長押しで並べ替え（文字選択・コピーのメニューを出さない）
       const titles = () => sp.evaluate(() => [...document.querySelectorAll('.plan-card .it-title')].map((e) => e.textContent));
       const t0 = await titles();
+      const firstTimes = () => sp.evaluate(() => [...document.querySelectorAll('.plan-card .it-time b')].map((e) => e.textContent.trim()));
+      const tm0 = await firstTimes();
       const box = await sp.locator('.plan-card').first().boundingBox();
       const box2 = await sp.locator('.plan-card').nth(1).boundingBox();
       const px = box.x + box.width * 0.6, py = box.y + box.height / 2;
@@ -648,6 +650,36 @@ function check(name, ok, detail = '') {
       await sp.waitForTimeout(900);
       const t1 = await titles();
       check('予定: 行を長押しして動かすと並べ替わる', lifted === 1 && t1[0] === t0[1] && t1[1] === t0[0], `${t0.slice(0, 2)} → ${t1.slice(0, 2)}`);
+      const tm1 = await firstTimes();
+      check('予定: 並べ替えると時刻も入れ替わる（1番目は元の開始時刻のまま）', tm1[0] === tm0[0] && tm1.length === tm0.length, `${tm0.slice(0, 2)} → ${tm1.slice(0, 2)}`);
+      check('予定: 並べ替え後に「元に戻す」が出る', (await sp.locator('.toast', { hasText: '時刻も入れ替えました' }).count()) === 1);
+      await sp.locator('.toast button', { hasText: '元に戻す' }).click();
+      await sp.waitForTimeout(700);
+      check('予定: 元に戻すと順番と時刻が戻る', JSON.stringify(await titles()) === JSON.stringify(t0) && JSON.stringify(await firstTimes()) === JSON.stringify(tm0));
+      // 下端のつまみを下へ動かすと長さが伸びる
+      {
+        const g = await sp.locator('.plan-card .it-stretch').first().boundingBox();
+        const gx = g.x + g.width / 2, gy = g.y + g.height / 2;
+        const before = (await readDb(sp, 'plans')).find((p) => p.title === t0[0]);
+        await scdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: gx, y: gy }] });
+        for (let k = 1; k <= 10; k++) { await scdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: gx, y: gy + 4.4 * k }] }); await sp.waitForTimeout(25); }
+        const bubble = await sp.locator('.stretch-bubble').count();
+        await scdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await sp.waitForTimeout(700);
+        const after = (await readDb(sp, 'plans')).find((p) => p.id === before.id);
+        const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+        check('予定: つまみを下へ動かすと終わりの時刻が延びる', bubble === 1 && mins(after.endTime) - mins(before.endTime) === 45 && after.startTime === before.startTime, `${before.endTime} → ${after.endTime}`);
+        check('予定: 伸ばしても日付は変わらず、スワイプで日が動かない', (await selDay()) === 0);
+        await sp.locator('.toast button', { hasText: '元に戻す' }).click();
+        await sp.waitForTimeout(600);
+        check('予定: 伸ばした長さも元に戻せる', (await readDb(sp, 'plans')).find((p) => p.id === before.id).endTime === before.endTime);
+      }
+      // ワンタップ経路
+      {
+        const go = sp.locator('.plan-card .it-go').first();
+        const href = (await go.count()) ? await go.getAttribute('href') : '';
+        check('予定: 住所のある予定に「経路」ボタンがあり、地図の経路を開く', /google\.com\/maps\/dir|maps\.apple\.com/.test(href) && (await go.getAttribute('target')) === '_blank', href.slice(0, 80));
+      }
       check('予定: 長押ししても文字が選択されない・詳細が開かない', selWhile === '' && (await sp.locator('.sheet').count()) === 0 && !(await sp.evaluate(() => document.documentElement.classList.contains('dnd-active'))), selWhile);
       const cs = await sp.evaluate(() => { const c = getComputedStyle(document.querySelector('.it-title')); return c.userSelect || c.webkitUserSelect; });
       check('予定: 行の文字は選択できない設定', cs === 'none', cs);
@@ -697,6 +729,53 @@ function check(name, ok, detail = '') {
       await sp.waitForTimeout(500);
       check('旅程: 日付未定の行きたい場所は警告ではなくリンクで表示', (await sp.locator('.wish-link').count()) === 1 && (await sp.locator('.banner.warn').count()) === 0);
       await sctx.close();
+    }
+
+    // 8d. パートナー共有（クラウドなし）: リンクで送る → 相手が受け取る → 直して送り返す → まとまる
+    {
+      const mk = async () => {
+        const c = await browser.newContext({ ...devices['iPhone 15'], locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });
+        await c.addInitScript(() => { try { Object.defineProperty(Navigator.prototype, 'share', { get: () => undefined }); } catch {} });
+        await mockApis(c);
+        const pg = await c.newPage();
+        pg.on('pageerror', (e) => errors.push(String(e)));
+        pg.on('dialog', (d) => d.accept());
+        return { c, pg };
+      };
+      const A = await mk();
+      const B = await mk();
+      await A.pg.goto(`${base}#/settings`);
+      await A.pg.getByRole('button', { name: /ハワイのサンプルを追加/ }).click();
+      await A.pg.locator('.trip-head-v11').waitFor({ timeout: 8000 });
+      const tid = A.pg.url().match(/#\/t\/([^/?]+)/)[1];
+      await A.pg.goto(`${base}#/t/${tid}/share`);
+      await A.pg.getByRole('button', { name: /リンクで送る/ }).click();
+      await A.pg.waitForTimeout(800);
+      const link = await A.pg.evaluate(() => navigator.clipboard.readText());
+      check('パートナー共有: 共有リンクを作れる', /#\/receive\?d=[gr][A-Za-z0-9_-]+$/.test(link) && link.length < 60000, `${link.length}文字`);
+      await B.pg.goto(link);
+      await B.pg.locator('.receive-card').waitFor({ timeout: 8000 });
+      check('パートナー共有: 相手の画面に旅行の内容が出る・アドレス欄からデータを消す', (await B.pg.locator('.receive-card h2').innerText()).includes('ハワイ') && !B.pg.url().includes('d='), B.pg.url());
+      await B.pg.getByRole('button', { name: 'この旅行を受け取る' }).click();
+      await B.pg.locator('.trip-head-v11').waitFor({ timeout: 8000 });
+      check('パートナー共有: 受け取ると相手の端末に同じ旅行が入る', B.pg.url().includes(`/t/${tid}`), B.pg.url());
+      // 相手が予定名を直して送り返す
+      await B.pg.evaluate(() => new Promise((res) => { const r = indexedDB.open('tabiori'); r.onsuccess = () => { const tx = r.result.transaction('plans', 'readwrite'); const st = tx.objectStore('plans'); const q = st.getAll(); q.onsuccess = () => { const p = q.result.find((x) => x.title === 'ワイキキビーチを散歩'); p.title = 'ワイキキビーチで夕日'; p.updatedAt = Date.now() + 1000; st.put(p); }; tx.oncomplete = () => res(); }; }));
+      await B.pg.goto(`${base}#/t/${tid}/share`);
+      await B.pg.getByRole('button', { name: /リンクで送る/ }).click();
+      await B.pg.waitForTimeout(800);
+      const back = await B.pg.evaluate(() => navigator.clipboard.readText());
+      // 自分: 届いたリンクを「受け取る」に貼り付けて取り込む（ホーム画面アプリでの使い方）
+      await A.pg.goto(`${base}#/receive`);
+      await A.pg.locator('#rcv-paste').fill(back);
+      await A.pg.getByRole('button', { name: '読み込む' }).click();
+      await A.pg.locator('.receive-card').waitFor({ timeout: 8000 });
+      await A.pg.getByRole('button', { name: '変更をまとめる' }).click();
+      await A.pg.locator('.trip-head-v11').waitFor({ timeout: 8000 });
+      const titles = await A.pg.evaluate((id) => new Promise((res) => { const r = indexedDB.open('tabiori'); r.onsuccess = () => { const q = r.result.transaction('plans').objectStore('plans').getAll(); q.onsuccess = () => res(q.result.filter((p) => p.tripId === id && !p.deleted).map((p) => p.title)); }; }), tid);
+      check('パートナー共有: 送り返された変更がまとまる（重複しない）', titles.includes('ワイキキビーチで夕日') && !titles.includes('ワイキキビーチを散歩') && titles.length === 17, `${titles.length}件`);
+      await A.c.close();
+      await B.c.close();
     }
 
     // 9. PC幅のレイアウト

@@ -209,6 +209,9 @@ export function Home() {
     <div className="screen no-tab home">
       <header className="app-head">
         <span className="app-head-actions">
+          <button className="icon-btn" aria-label="パートナーから受け取る" onClick={() => navigate('/receive')}>
+            <Icon name="users" />
+          </button>
           <button className="icon-btn" aria-label="資料から旅行をつくる" onClick={() => navigate('/import')}>
             <Icon name="upload" />
           </button>
