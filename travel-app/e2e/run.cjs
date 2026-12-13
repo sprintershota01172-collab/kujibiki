@@ -632,6 +632,31 @@ function check(name, ok, detail = '') {
       check('横スワイプで日程移動: 右へスワイプで前の日', (await selDay()) === 1);
       await edgeSwipe(scdp, sp, 100, 250);
       check('横スワイプで日程移動: 1日目より前へは行かない', (await selDay()) === 0 && !(await sp.evaluate(() => document.querySelector('.itin-day')?.style.transform)));
+      // 長押しで並べ替え（文字選択・コピーのメニューを出さない）
+      const titles = () => sp.evaluate(() => [...document.querySelectorAll('.plan-card .it-title')].map((e) => e.textContent));
+      const t0 = await titles();
+      const box = await sp.locator('.plan-card').first().boundingBox();
+      const box2 = await sp.locator('.plan-card').nth(1).boundingBox();
+      const px = box.x + box.width * 0.6, py = box.y + box.height / 2;
+      await scdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: px, y: py }] });
+      await sp.waitForTimeout(450);
+      const ty = box2.y + box2.height * 0.9;
+      for (let k = 1; k <= 12; k++) { await scdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: px, y: py + ((ty - py) * k) / 12 }] }); await sp.waitForTimeout(30); }
+      const selWhile = await sp.evaluate(() => String(window.getSelection() || ''));
+      const lifted = await sp.locator('.it-row.dragging').count();
+      await scdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sp.waitForTimeout(900);
+      const t1 = await titles();
+      check('予定: 行を長押しして動かすと並べ替わる', lifted === 1 && t1[0] === t0[1] && t1[1] === t0[0], `${t0.slice(0, 2)} → ${t1.slice(0, 2)}`);
+      check('予定: 長押ししても文字が選択されない・詳細が開かない', selWhile === '' && (await sp.locator('.sheet').count()) === 0 && !(await sp.evaluate(() => document.documentElement.classList.contains('dnd-active'))), selWhile);
+      const cs = await sp.evaluate(() => { const c = getComputedStyle(document.querySelector('.it-title')); return c.userSelect || c.webkitUserSelect; });
+      check('予定: 行の文字は選択できない設定', cs === 'none', cs);
+      await sp.locator('.plan-card .it-main').first().tap();
+      await sp.waitForTimeout(600);
+      check('予定: 短くタップすると詳細が開く', (await sp.locator('.sheet').count()) === 1);
+      await sp.locator('.sheet-head button', { hasText: 'キャンセル' }).click();
+      await sp.locator('.sheet').waitFor({ state: 'detached', timeout: 5000 });
+      await sp.waitForTimeout(300);
       await edgeSwipe(scdp, sp, 8, 260);
       check('スワイプで戻る: 左端から右へスワイプで「概要」に戻る', sp.url().endsWith(`#/t/${tid}`), sp.url());
       check('スワイプで戻る: 戻った後に画面のずれ・固定が残らない', await sp.evaluate(() => !document.querySelector('.app.swiping, .swipe-shade') && getComputedStyle(document.querySelector('.app')).transform === 'none'));

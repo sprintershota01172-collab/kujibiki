@@ -1,4 +1,4 @@
-import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -25,6 +25,18 @@ import { ScheduleViewSwitch, SyncBadge, useTripCtx } from './TripShell';
 
 type RowPos = { first: boolean; last: boolean };
 
+/** 並べ替えの直後に指を離した位置の予定が開いてしまわないように */
+let lastDragAt = 0;
+const dragStart = () => {
+  document.documentElement.classList.add('dnd-active');
+  window.getSelection()?.removeAllRanges();
+  navigator.vibrate?.(8);
+};
+const dragStop = () => {
+  document.documentElement.classList.remove('dnd-active');
+  lastDragAt = Date.now();
+};
+
 function PlanCard({ plan, warnings, onOpen, readOnly, pos }: { plan: Plan; warnings: ScheduleWarning[]; onOpen: () => void; readOnly: boolean; pos: RowPos }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: plan.id, disabled: readOnly });
   const L = PLAN_LABEL[plan.type];
@@ -32,8 +44,8 @@ function PlanCard({ plan, warnings, onOpen, readOnly, pos }: { plan: Plan; warni
   const style = { transform: CSS.Transform.toString(transform), transition };
   return (
     <div ref={setNodeRef} style={style} className={`it-row ${kind}${pos.first ? ' first' : ''}${pos.last ? ' last' : ''}${isDragging ? ' dragging' : ''}${plan.visited ? ' visited' : ''}${plan.needsBooking ? (plan.booked ? ' bk-done' : ' bk-need') : ''}`}>
-      <div className="it-line plan-card">
-        <button className="it-main" onClick={onOpen} aria-label={`${plan.title}を開く`}>
+      <div className="it-line plan-card" {...(readOnly ? {} : listeners)} onContextMenu={(e) => e.preventDefault()}>
+        <button className="it-main" onClick={() => { if (Date.now() - lastDragAt > 400) onOpen(); }} aria-label={`${plan.title}を開く`}>
           <span className="it-time">
             {plan.startTime ? <b>{plan.startTime}</b> : <b className="faint">--:--</b>}
             {plan.endTime && <small>{plan.startTime && plan.endTime < plan.startTime ? `翌${plan.endTime}` : plan.endTime}</small>}
@@ -60,7 +72,7 @@ function PlanCard({ plan, warnings, onOpen, readOnly, pos }: { plan: Plan; warni
           </span>
         </button>
         {!readOnly && (
-          <button className="handle" aria-label={`${plan.title}を並べ替え`} {...attributes} {...listeners}>
+          <button className="handle" aria-label={`${plan.title}を並べ替え`} {...attributes}>
             <Icon name="grip" stroke={2.5} />
           </button>
         )}
@@ -201,8 +213,9 @@ export default function Schedule() {
   const dayCost = dayPlans.reduce((s, p) => s + (p.cost && p.currency === trip.localCurrency ? p.cost : 0), 0);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 8 } }),
+    // マウスは少し動かしたら、指は長押し（0.25秒）で並べ替え開始。短いタップ・スクロール・横スワイプはそのまま
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
@@ -349,7 +362,7 @@ export default function Schedule() {
               </Empty>
             </div>
           ) : (
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={dragStart} onDragCancel={dragStop} onDragEnd={(e) => { dragStop(); void onDragEnd(e); }}>
               <SortableContext items={dayPlans.map((p) => p.id)} strategy={verticalListSortingStrategy}>
                 <div className="plan-list itin">
                   {entries.map((e, k) => {
