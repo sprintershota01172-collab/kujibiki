@@ -59,13 +59,13 @@ export function useTripCtx(): TripCtxValue {
 }
 
 const TABS: { key: string; label: string; icon: IconName; also?: string[] }[] = [
-  { key: '', label: '概要', icon: 'home' },
+  { key: '', label: '概要', icon: 'home', also: ['bookings', 'budget'] },
   { key: 'schedule', label: '予定', icon: 'calendar', also: ['map'] },
-  { key: 'bookings', label: '予約', icon: 'ticket' },
-  { key: 'budget', label: 'お金', icon: 'wallet' },
 ];
 
 export const MORE: { key: string; label: string; icon: IconName; desc: string }[] = [
+  { key: 'bookings', label: '予約', icon: 'ticket', desc: 'フライト・ホテル・店や観光の予約' },
+  { key: 'budget', label: 'お金', icon: 'wallet', desc: '予算・支出・精算' },
   { key: 'spots', label: '行きたい場所', icon: 'landmark', desc: 'スポット・お店のリストと予約状況' },
   { key: 'import', label: '資料を読み込む', icon: 'upload', desc: 'PDF・画像から自動登録' },
   { key: 'packing', label: '持ち物・準備', icon: 'checklist', desc: 'チェックリストとやること' },
@@ -265,7 +265,7 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
         </div>
       );
   }
-  const inMore = MORE.some((m) => m.key === tab);
+  const inMore = MORE.some((m) => m.key === tab && m.key !== 'bookings' && m.key !== 'budget');
 
   return (
     <TripCtx.Provider value={{ trip, readOnly }}>
