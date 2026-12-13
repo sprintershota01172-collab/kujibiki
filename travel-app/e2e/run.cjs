@@ -751,6 +751,14 @@ function check(name, ok, detail = '') {
         const ref = JSON.stringify(rects.schedule);
         const same = ['bookings', 'budget', 'packing'].every((k) => JSON.stringify(rects[k]) === ref) && JSON.stringify(rects.overview.slice(0, 2)) === JSON.stringify(rects.schedule.slice(0, 2)) && rects.overview[2][0] === rects.schedule[2][0];
         check('枠: 全ページで要約・切り替え・一覧の枠が同じ位置と高さ（ページ全体はスクロールしない）', same && Object.values(rects).every((r) => r[3][0] <= 0), JSON.stringify(rects));
+        await sp.goto(`${base}#/t/${tid}`);
+        await sp.locator('.screen.framed .frame-main').waitFor();
+        const boxOf = () => sp.evaluate(() => { const r = document.querySelector('.screen.framed .frame-main').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), document.querySelectorAll('.frame-main .tl-pop').length]; });
+        const b1 = await boxOf();
+        await sp.locator('.ov-day').last().click();
+        await sp.waitForTimeout(600);
+        const b2 = await boxOf();
+        check('枠: 予定が少ない日でも予定の枠の位置と大きさは変わらない', b1[0] === b2[0] && b1[1] === b2[1] && b1[2] !== b2[2], `${JSON.stringify(b1)} / ${JSON.stringify(b2)}`);
         const o = rects.overview;
         check('枠: 概要は予定の枠がいちばん大きい', o[2][1] > o[0][1] * 3 && o[2][1] > 300, `${o[2][1]}px`);
       }

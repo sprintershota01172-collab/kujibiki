@@ -2135,3 +2135,26 @@ body .ov-day { height: auto; min-height: 50px; padding-top: 5px; padding-bottom:
 .screen.framed .itin-hint { margin: 10px 0 0; }
 .screen.framed > .frame-main .section-title:first-child { margin-top: 2px; }
 .screen.framed > .frame-main > .chips:first-child { margin-top: 8px; }
+
+/* v15c 案C: 上の枠は「短い札を1行」— 予定の枠を最大にする */
+:root { --frame-top-h: 30px; }
+.screen.framed > .frame-top.info-line {
+  height: var(--frame-top-h); margin: 2px calc(var(--gutter) * -1) 0; padding: 0 var(--gutter);
+  background: none; box-shadow: none; border-radius: 0;
+  display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.frame-top.info-line::-webkit-scrollbar { display: none; }
+.info-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 13px;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--text2); white-space: nowrap; line-height: 1 !important;
+}
+.info-chip * { line-height: 1 !important; }
+.info-chip svg { width: 13px; height: 13px; flex: none; }
+.info-chip.strong { color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.info-chip.need { color: var(--bk-need); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bk-need) 45%, transparent); }
+.info-chip.danger { color: var(--danger); }
+.info-chip.go { background: var(--text); color: var(--bg); box-shadow: none; }
+button.info-chip:active, a.info-chip:active { transform: scale(0.95); }
+.trip-overview.framed .nav .nav-title { opacity: 1; }
+.screen.framed .tool { width: 78px; } .screen.framed .tool-l { max-width: 76px; letter-spacing: 0 !important; }

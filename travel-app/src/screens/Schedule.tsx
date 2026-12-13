@@ -356,12 +356,7 @@ export default function Schedule() {
   const outOfOrder = warnings.some((w) => w.message.includes('後ろに並んで'));
   const dayIdx = days.indexOf(date);
   const tonight = hotelForNight(date, hotels);
-  const go = (delta: number) => {
-    const n = dayIdx + delta;
-    if (n < 0 || n >= days.length) return;
-    setDir(delta > 0 ? 'next' : 'prev');
-    setDate(days[n]);
-  };
+
   // 予約（時刻つき）を、並び順を保った予定の間に時刻で差し込む
   const timedBookings = bookings.filter((b) => b.kind !== 'stay');
   type Entry = { type: 'booking'; it: TimelineItem } | { type: 'plan'; p: Plan; i: number };
@@ -395,36 +390,24 @@ export default function Schedule() {
           </>
         }
       />
-      <section className="frame-top day-top" aria-label="この日の概要">
-        <div className="ft-row">
-          <b className="ft-k">{dayIdx + 1}日目 · {fmtDate(date)}</b>
-          <span className="grow" />
-          <button className="icon-btn ft-nav" onClick={() => go(-1)} disabled={dayIdx <= 0} aria-label="前の日へ">
-            <Icon name="back" />
-          </button>
-          <button className="icon-btn ft-nav" onClick={() => go(1)} disabled={dayIdx >= days.length - 1} aria-label="次の日へ">
-            <Icon name="chev" />
-          </button>
-          <button className="ft-act" onClick={() => navigate(`/t/${trip.id}/map`)} aria-label="地図で見る">
-            <Icon name="map" /> 地図
-          </button>
-        </div>
-        <div className="ft-row">
-          <span className="grow ellipsis">
-            {dayWx && (
-              <span className="wx-inline">
-                <Icon name={weatherLabel(dayWx.code).icon} />
-                {weatherLabel(dayWx.code).label} {Math.round(dayWx.max)}°/{Math.round(dayWx.min)}°{dayWx.rain !== null ? ` · 降水${dayWx.rain}%` : ''}
-                {' · '}
-              </span>
-            )}
-            予定 {dayPlans.length}件{dayCost > 0 && ` · ${fmtMoney(dayCost, trip.localCurrency)}`}
+      <div className="frame-top info-line" aria-label="この日の概要">
+        <span className="info-chip strong">{dayIdx + 1}日目 · {fmtDate(date)}</span>
+        {dayWx && (
+          <span className="info-chip">
+            <Icon name={weatherLabel(dayWx.code).icon} />
+            {weatherLabel(dayWx.code).label} {Math.round(dayWx.max)}°/{Math.round(dayWx.min)}°{dayWx.rain !== null ? ` · 降水${dayWx.rain}%` : ''}
           </span>
-        </div>
-        <div className="ft-row">
-          <span className="grow ellipsis">{tonight ? `今夜の宿 ${tonight.name}` : '今夜の宿は未登録'}</span>
-        </div>
-      </section>
+        )}
+        <span className="info-chip">予定 {dayPlans.length}件{dayCost > 0 && ` · ${fmtMoney(dayCost, trip.localCurrency)}`}</span>
+        <button className="info-chip" onClick={() => navigate(`/t/${trip.id}/map`)} aria-label="地図で見る">
+          <Icon name="map" /> 地図
+        </button>
+        {tonight && (
+          <button className="info-chip" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
+            <Icon name="bed" /> {tonight.name}
+          </button>
+        )}
+      </div>
 
       <div className="frame-ctl">
       <div className="day-strip" role="tablist" aria-label="日付">

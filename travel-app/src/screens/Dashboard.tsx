@@ -13,7 +13,7 @@ import { useAsync, useNow, useOnline, useTripRows } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 import { NavBar } from '../ui/kit';
 import { navigate, useRoute } from '../ui/router';
-import { mdw, tripDatesLine } from '../ui/visual';
+import { mdw } from '../ui/visual';
 import { Sheet } from '../ui/Sheet';
 import { MORE, openTripEdit, SyncBadge, useTripCtx } from './TripShell';
 import { Glyph } from '../ui/kit';
@@ -193,6 +193,7 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
     <div className="screen framed trip-overview">
       <NavBar
         title={title}
+        sub={`${statusLabel}${phase.days > 0 ? ` · ${phase.nights > 0 ? `${phase.nights}泊${phase.days}日` : '日帰り'}` : ''}`}
         backLabel="旅行一覧"
         onBack={() => navigate('/')}
         right={
@@ -205,62 +206,48 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
         }
       />
 
-      {/* 枠1（全ページ同じ位置・同じ高さ）: 状態・次の予定・旅行の状況 */}
-      <section className="frame-top trip-head-v11" aria-label="旅行の状況">
-        <div className="ft-row">
-          <span className={`status-pill ${phase.phase}`}>
-            {phase.phase === 'ongoing' && <i className="live-dot" />}
-            {statusLabel}
-          </span>
-          <span className="ellipsis grow">
-            {trip.startDate ? tripDatesLine(trip, phase) : '日程未定'}
-            {trip.name && trip.name !== title ? ` · ${trip.name}` : ''}
-          </span>
-        </div>
+      {/* 枠1（全ページ同じ位置・同じ高さ）: 情報を短い札にして1行に並べる（横にスクロール） */}
+      <div className="frame-top info-line trip-head-v11" aria-label="旅行の状況">
         {focus ? (
-          <div className="ft-row">
-            <b className="ft-k">{current ? 'いま' : '次'}</b>
-            {focus.time && <span className="ft-t">{focus.time}{!current && toMinutes(focus.time) !== null ? ` · あと${fmtDuration(toMinutes(focus.time)! - nowMin)}` : ''}</span>}
-            <span className="ellipsis grow">{focus.title}</span>
-            {focusUrl && (
-              <a className="it-go" href={focusUrl} target="_blank" rel="noopener noreferrer" aria-label={`${focus.title}への経路`}>
-                <Icon name="nav" /> 経路
-              </a>
-            )}
-          </div>
-        ) : phase.phase === 'past' ? (
-          <button className="ft-row ft-tap" onClick={() => navigate(`/t/${trip.id}/journal`)}>
-            <b className="ft-k">記録</b>
-            <span className="ellipsis grow">旅の記録をまとめる（写真・感想・費用）</span>
-            <Icon name="chev" size={14} />
-          </button>
-        ) : firstUp ? (
-          <button className="ft-row ft-tap" onClick={() => navigate(firstUp.go)}>
-            <b className="ft-k">最初の予定</b>
-            <span className="ft-t">{firstUp.when}</span>
-            <span className="ellipsis grow">{firstUp.title}</span>
-            <Icon name="chev" size={14} />
-          </button>
-        ) : (
-          <div className="ft-row faint">予定はまだありません</div>
-        )}
-        <div className="ft-row ft-facts">
-          <span>
-            現地{Math.abs(diff) >= 0.5 ? `（${diff > 0 ? '+' : '−'}${Math.abs(diff)}h）` : ''} {nowLabel(tz, now)}
+          <span className="info-chip strong">
+            {current ? 'いま' : '次'} {focus.time}
+            {!current && toMinutes(focus.time) !== null ? `（あと${fmtDuration(toMinutes(focus.time)! - nowMin)}）` : ''} {focus.title}
           </span>
-          {wxNow && (
-            <span title={wxNow.label}>
-              <Icon name={wxNow.icon} />
-              {current_wx ? `${Math.round(current_wx.temp)}°` : todayWx ? `${Math.round(todayWx.max)}°` : ''}
-              {wx.data?.stale ? '（前回）' : ''}
-            </span>
-          )}
-          <button onClick={() => navigate(`/t/${trip.id}/budget`)} style={{ color: trip.budget > 0 && s.remaining < 0 ? 'var(--danger)' : undefined }}>
-            {trip.budget > 0 ? '残り' : '支出'} {fmtMoney(trip.budget > 0 ? s.remaining : spent, trip.homeCurrency)}
+        ) : phase.phase === 'past' ? (
+          <button className="info-chip strong" onClick={() => navigate(`/t/${trip.id}/journal`)}>旅の記録をまとめる</button>
+        ) : firstUp ? (
+          <button className="info-chip strong" onClick={() => navigate(firstUp.go)}>
+            最初の予定 {firstUp.when} {firstUp.title}
           </button>
-          <button onClick={() => navigate(`/t/${trip.id}/packing`)}>持ち物 {packing.length ? `${packDone}/${packing.length}` : '—'}</button>
-        </div>
-      </section>
+        ) : null}
+        {focusUrl && (
+          <a className="info-chip go" href={focusUrl} target="_blank" rel="noopener noreferrer" aria-label={`${focus?.title ?? ''}への経路`}>
+            <Icon name="nav" /> 経路
+          </a>
+        )}
+        <span className="info-chip">
+          現地 {nowLabel(tz, now)}
+          {Math.abs(diff) >= 0.5 ? `（${diff > 0 ? '+' : '−'}${Math.abs(diff)}h）` : ''}
+        </span>
+        {wxNow && (
+          <span className="info-chip" title={wxNow.label}>
+            <Icon name={wxNow.icon} />
+            {wxNow.label} {current_wx ? `${Math.round(current_wx.temp)}°` : todayWx ? `${Math.round(todayWx.max)}°` : ''}
+            {wx.data?.stale ? '（前回）' : ''}
+          </span>
+        )}
+        <button className={`info-chip${trip.budget > 0 && s.remaining < 0 ? ' danger' : ''}`} onClick={() => navigate(`/t/${trip.id}/budget`)}>
+          {trip.budget > 0 ? '残り' : '支出'} {fmtMoney(trip.budget > 0 ? s.remaining : spent, trip.homeCurrency)}
+        </button>
+        <button className="info-chip" onClick={() => navigate(`/t/${trip.id}/packing`)}>
+          持ち物 {packing.length ? `${packDone}/${packing.length}` : '未作成'}
+        </button>
+        {todoRows.length > 0 && (
+          <button className={`info-chip${todoWarn ? ' need' : ''}`} onClick={() => setTodoOpen(true)}>
+            やること {todoRows.length}
+          </button>
+        )}
+      </div>
 
       {/* 枠2: 切り替え（日付） */}
       <div className="frame-ctl">
