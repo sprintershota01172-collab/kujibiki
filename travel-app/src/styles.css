@@ -184,7 +184,7 @@ h1, h2, h3, h4 { font-weight: 500; }
   display: grid; grid-template-columns: minmax(80px, 1fr) auto minmax(80px, 1fr); align-items: center;
   min-height: calc(var(--nav-h) + var(--safe-t)); padding: var(--safe-t) 6px 0; margin: 0 calc(var(--gutter) * -1) 0;
   background: color-mix(in srgb, var(--bg) 90%, transparent);
-  backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px);
+  -webkit-backdrop-filter: saturate(160%) blur(18px); backdrop-filter: saturate(160%) blur(18px);
   border-bottom: 1px solid transparent; transition: border-color 0.25s, background 0.25s, color 0.25s;
 }
 .nav.scrolled { border-bottom-color: var(--line); }
@@ -198,13 +198,13 @@ h1, h2, h3, h4 { font-weight: 500; }
 .nav-back span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nav-back:active { opacity: 0.45; }
 /* 写真の上に重ねるナビ（スクロールすると通常の紙色に戻る） */
-.nav.over { margin-bottom: calc(-1 * (var(--nav-h) + var(--safe-t))); background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; color: #fff; border-bottom-color: transparent; }
+.nav.over { margin-bottom: calc(-1 * (var(--nav-h) + var(--safe-t))); background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; color: #fff; border-bottom-color: transparent; }
 .nav.over .nav-back, .nav.over .icon-btn { color: #fff; }
-.nav.over .icon-btn { background: rgba(18, 16, 48, 0.3); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 50%; width: 34px; height: 34px; margin-left: 6px; }
-.nav.over .nav-back { background: rgba(18, 16, 48, 0.3); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 17px; padding: 0 12px 0 4px; min-height: 34px; margin-left: 6px; font-size: 14px; }
+.nav.over .icon-btn { background: rgba(18, 16, 48, 0.3); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 50%; width: 34px; height: 34px; margin-left: 6px; }
+.nav.over .nav-back { background: rgba(18, 16, 48, 0.3); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 17px; padding: 0 12px 0 4px; min-height: 34px; margin-left: 6px; font-size: 14px; }
 .nav.over .nav-title { opacity: 0; transition: opacity 0.2s; }
-.nav.over.scrolled { background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px); color: var(--text); }
-.nav.over.scrolled .nav-back, .nav.over.scrolled .icon-btn { color: var(--text); background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.nav.over.scrolled { background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: saturate(160%) blur(18px); backdrop-filter: saturate(160%) blur(18px); color: var(--text); }
+.nav.over.scrolled .nav-back, .nav.over.scrolled .icon-btn { color: var(--text); background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .nav.over.scrolled .nav-title { opacity: 1; }
 .nav.over .badge { background: rgba(18, 16, 48, 0.35); color: #fff; box-shadow: none; }
 
@@ -487,7 +487,7 @@ input[type='file'].input { padding: 9px; font-size: 14px; }
 @keyframes fadeOut { to { opacity: 0; } }
 
 /* ===== タブバー ===== */
-.tabbar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: saturate(160%) blur(20px); -webkit-backdrop-filter: saturate(160%) blur(20px); border-top: 1px solid var(--line); padding-bottom: var(--safe-b); }
+.tabbar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: saturate(160%) blur(20px); backdrop-filter: saturate(160%) blur(20px); border-top: 1px solid var(--line); padding-bottom: var(--safe-b); }
 .tabbar nav { max-width: 720px; margin: 0 auto; display: flex; height: var(--tabbar-h); padding: 0 4px; }
 .tabbar a, .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; font-weight: 500; color: var(--text3); min-height: 44px; position: relative; transition: color 0.2s; }
 .tabbar a svg, .tabbar button svg { width: 22px; height: 22px; stroke-width: 1.6; transition: transform 0.15s var(--ease); }
@@ -552,7 +552,7 @@ input[type='file'].input { padding: 9px; font-size: 14px; }
 .home-top > * { pointer-events: auto; }
 .wordmark { display: inline-flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 500; letter-spacing: 0.12em; }
 .wordmark svg { width: 22px; height: 22px; flex: none; }
-.icon-btn.on-photo { color: #fff; background: rgba(18, 16, 48, 0.3); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 50%; width: 34px; height: 34px; margin-right: 4px; }
+.icon-btn.on-photo { color: #fff; background: rgba(18, 16, 48, 0.3); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 50%; width: 34px; height: 34px; margin-right: 4px; }
 .icon-btn.on-photo svg { width: 19px; height: 19px; }
 
 /* 旅のあらまし（ホーム） */
@@ -688,7 +688,7 @@ button.fact:active { background: var(--fill2); }
    ========================================================= */
 .view-switch { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; }
 .view-switch .segmented { flex: 1; }
-.day-strip { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; margin: 4px calc(var(--gutter) * -1) 0; padding: 0 calc(var(--gutter) - 6px); position: sticky; top: calc(var(--nav-h) + var(--safe-t)); z-index: 20; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); scroll-snap-type: x proximity; }
+.day-strip { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; margin: 4px calc(var(--gutter) * -1) 0; padding: 0 calc(var(--gutter) - 6px); position: sticky; top: calc(var(--nav-h) + var(--safe-t)); z-index: 20; background: color-mix(in srgb, var(--bg) 94%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); scroll-snap-type: x proximity; }
 .day-strip::-webkit-scrollbar { display: none; }
 .day-strip button { flex: none; min-width: 58px; padding: 6px 6px 7px; display: flex; flex-direction: column; align-items: center; gap: 0; color: var(--text3); position: relative; transition: color 0.2s; scroll-snap-align: center; }
 .day-strip button small { font-size: 10px; font-weight: 500; line-height: 1.3; }
@@ -863,7 +863,7 @@ button.ticket:active { transform: scale(0.99); }
 .bubble { max-width: 86%; padding: 8px 12px; border-radius: 14px; font-size: 14.5px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
 .bubble.user { align-self: flex-end; background: var(--ink); color: var(--on-ink); border-bottom-right-radius: 5px; }
 .bubble.assistant { align-self: flex-start; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-bottom-left-radius: 5px; }
-.composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--line); padding: 8px 12px calc(var(--safe-b) + 8px); }
+.composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-top: 1px solid var(--line); padding: 8px 12px calc(var(--safe-b) + 8px); }
 .composer form { max-width: 696px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
 .composer textarea { flex: 1; min-height: 40px; max-height: 140px; border-radius: 20px; padding: 9px 15px; border: 1px solid var(--line-strong); background: var(--bg); font-size: 16px; resize: none; outline: none; line-height: 1.4; }
 .composer textarea:focus { border-color: var(--accent); }
@@ -954,7 +954,7 @@ button.ticket:active { transform: scale(0.99); }
   .app > .screen, .app > .home { max-width: 760px; margin: 0 auto; }
   .trip-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; --gutter: 32px; }
   .trip-layout > .trip-main { min-width: 0; max-width: 880px; width: 100%; margin: 0 auto; }
-  .trip-layout .tabbar { position: sticky; top: 0; height: 100dvh; border-top: 0; border-right: 1px solid var(--line); background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; padding: calc(var(--safe-t) + 20px) 12px 20px; }
+  .trip-layout .tabbar { position: sticky; top: 0; height: 100dvh; border-top: 0; border-right: 1px solid var(--line); background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; padding: calc(var(--safe-t) + 20px) 12px 20px; }
   .trip-layout .tabbar nav { flex-direction: column; height: auto; gap: 2px; padding: 0; }
   .trip-layout .tabbar .rail-title { display: block; }
   .trip-layout .tabbar a, .trip-layout .tabbar button { flex: none; flex-direction: row; justify-content: flex-start; gap: 10px; font-size: 14px; min-height: 38px; padding: 0 10px; border-radius: var(--r-md); color: var(--text2); }
@@ -1166,7 +1166,7 @@ input.check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .cand-tags:empty { display: none; }
 .input.needs-check { box-shadow: inset 0 0 0 1px var(--warn); background: color-mix(in srgb, var(--warn-soft) 40%, var(--field)); }
 .screen.with-bottom-bar { padding-bottom: calc(var(--safe-b) + 96px); }
-.bottom-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 10px var(--gutter) calc(var(--safe-b) + 10px); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line); }
+.bottom-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 10px var(--gutter) calc(var(--safe-b) + 10px); background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--line); }
 .bottom-bar .btn { max-width: 688px; margin: 0 auto; display: flex; }
 .done-head { display: flex; gap: 12px; align-items: center; padding: 12px 0 14px; }
 .done-head > svg { color: var(--ok); flex: none; }
@@ -1473,3 +1473,143 @@ html[data-nav='back']::view-transition-new(root) { animation-name: vt-in-left; }
 .bookings .res-empty { padding: 10px 12px; }
 .res-row .glyph { box-shadow: none; }
 @media (max-width: 360px) { .res-row .nm .dur { display: none; } }
+
+/* =========================================================
+   デザイン v8 — 「アプリらしい立体感」
+   - 浮かぶガラスのタブバー・すりガラスのナビ
+   - 面は重ねた影と上辺のハイライトで「浮いて」見せる
+   - 押したときに沈む（縮む・暗くなる）手ごたえ
+   - 色（ミッドナイト・インディゴ・コーラル）と書体はそのまま
+   ========================================================= */
+:root {
+  --bg: #eef0f6;
+  --bg-top: #f7f7fc;
+  --surface-2: #e6e8f2;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 26px;
+  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow: 0 0 0 0.5px rgba(30, 30, 72, 0.06), 0 1px 2px rgba(30, 30, 72, 0.05), 0 10px 24px -14px rgba(30, 30, 72, 0.22);
+  --shadow-raise: 0 0 0 0.5px rgba(30, 30, 72, 0.06), 0 2px 4px rgba(30, 30, 72, 0.05), 0 18px 36px -16px rgba(30, 30, 72, 0.32);
+  --shadow-pop: 0 0 0 0.5px rgba(30, 30, 72, 0.08), 0 4px 10px rgba(30, 30, 72, 0.08), 0 28px 60px -18px rgba(30, 30, 72, 0.45);
+  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-line: rgba(255, 255, 255, 0.7);
+  --press: cubic-bezier(0.3, 0.7, 0.4, 1);
+  --spring: cubic-bezier(0.22, 1.25, 0.36, 1);
+  --btn-grad: linear-gradient(180deg, #6965ea 0%, #5450d4 55%, #4a46c6 100%);
+  --btn-glow: 0 1px 0 rgba(255, 255, 255, 0.28) inset, 0 -1px 0 rgba(0, 0, 0, 0.12) inset, 0 8px 18px -8px rgba(86, 82, 214, 0.75);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101026;
+    --bg-top: #17173a;
+    --surface: #1c1c3c;
+    --surface-2: #26264b;
+    --raised: #26264e;
+    --edge: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 26px -14px rgba(0, 0, 0, 0.7);
+    --shadow-raise: 0 0 0 0.5px rgba(255, 255, 255, 0.07), 0 2px 4px rgba(0, 0, 0, 0.3), 0 20px 40px -16px rgba(0, 0, 0, 0.8);
+    --shadow-pop: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.4), 0 30px 64px -18px rgba(0, 0, 0, 0.9);
+    --glass: color-mix(in srgb, #20204a 70%, transparent);
+    --glass-line: rgba(255, 255, 255, 0.1);
+    --btn-grad: linear-gradient(180deg, #8c88ff 0%, #7672f0 55%, #6a66e4 100%);
+    --btn-glow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 8px 20px -8px rgba(0, 0, 0, 0.8);
+  }
+}
+
+/* 背景: 上がわずかに明るいグラデーション（奥行き） */
+html, body { background: var(--bg); }
+body { background-image: linear-gradient(180deg, var(--bg-top) 0, var(--bg) 360px); background-repeat: no-repeat; }
+
+/* ---- 面: 浮かせる ---- */
+.card, .res-list, .trip-card, .trip-lines, .facts, .home .brief, .now-card.tap, .stay-card, .ticket, .res-empty, .dash-panel .list, .list:not(.card .list):not(.sheet .list):not(.flat) {
+  box-shadow: var(--edge), var(--shadow);
+}
+.list:not(.card .list):not(.flat) { background: var(--surface); border: 0; border-radius: var(--r-lg); padding: 0 14px; }
+.sheet .list:not(.card .list):not(.flat) { box-shadow: var(--edge), var(--shadow); }
+.list .row + .row::before { left: 0; right: 0; }
+.card { box-shadow: var(--edge), var(--shadow); }
+.trip-overview .facts, .home .brief { box-shadow: var(--edge), var(--shadow-raise); }
+
+/* ---- 押したときの手ごたえ ---- */
+.trip-card, .res-row, .res-open, .now-card.tap, .fact, .card.tap, .ticket, .chip, .dash-tabs button, .segmented button, .btn, .fab, .icon-btn, .link-btn, .text-btn, .nav-back, .open-trip, .more-trips, .res-more {
+  transition: transform 0.18s var(--press), background-color 0.18s, box-shadow 0.18s, opacity 0.18s, color 0.18s;
+}
+.trip-card:active, .now-card.tap:active, .card.tap:active, button.ticket:active, button.fact:active { transform: scale(0.975); opacity: 1; }
+.res-row:active, .res-open:active { opacity: 1; background: var(--fill2); border-radius: 12px; }
+button.row:active, a.row:active { background: var(--fill2); }
+.list:not(.card .list):not(.flat) button.row:active { box-shadow: -14px 0 0 var(--fill2), 14px 0 0 var(--fill2); }
+.chip:active, .dash-tabs button:active, .segmented button:active { transform: scale(0.95); }
+
+/* ---- ボタン: 盛り上がった主ボタン ---- */
+.btn { background: var(--btn-grad); color: #fff; box-shadow: var(--btn-glow); border-radius: var(--r-md); font-weight: 700; }
+.btn:active:not(:disabled) { transform: scale(0.97); background: var(--btn-grad); filter: brightness(0.94); }
+.btn.secondary, .btn.plain { background: var(--surface); color: var(--text); box-shadow: var(--edge), var(--shadow); font-weight: 500; filter: none; }
+.btn.secondary:active:not(:disabled), .btn.plain:active:not(:disabled) { background: var(--surface-2); }
+.btn.danger { background: var(--surface); box-shadow: var(--edge), var(--shadow); }
+.btn.gold { background: linear-gradient(180deg, #ff8f6b, #ee6a4d); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset, 0 8px 18px -8px rgba(238, 106, 77, 0.8); }
+.btn.small { border-radius: 999px; }
+.fab { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 -2px 0 rgba(0, 0, 0, 0.08) inset, 0 14px 28px -10px rgba(238, 106, 77, 0.75), 0 4px 10px rgba(238, 106, 77, 0.25); }
+.fab:active { transform: scale(0.92); }
+
+/* ---- チップ・切り替え: 溝の中で選択がふくらむ ---- */
+.chip { background: var(--surface); box-shadow: var(--edge), var(--shadow); }
+.chip.on { background: var(--btn-grad); color: #fff; box-shadow: var(--btn-glow); }
+.segmented, .dash-tabs { background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 1px 2px rgba(30, 30, 72, 0.08); }
+.segmented button.on, .dash-tabs button.on { background: var(--raised); box-shadow: var(--edge), 0 1px 2px rgba(30, 30, 72, 0.1), 0 4px 10px -4px rgba(30, 30, 72, 0.25); }
+
+/* ---- 入力 ---- */
+.input, .select, .textarea { border-radius: 12px; box-shadow: inset 0 1px 2px rgba(30, 30, 72, 0.06), 0 0 0 1px var(--line); }
+.input:focus, .select:focus, .textarea:focus { box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 5px var(--accent-soft); }
+
+/* ---- ナビ: すりガラス ---- */
+.nav { background: color-mix(in srgb, var(--bg-top) 70%, transparent); -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); }
+.nav.scrolled { border-bottom-color: transparent; box-shadow: 0 1px 0 var(--line), 0 8px 20px -14px rgba(30, 30, 72, 0.3); }
+.nav .nav-title b { font-weight: 700; font-size: 17px; }
+.nav.over .icon-btn, .nav.over .nav-back { background: rgba(255, 255, 255, 0.18); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.35), 0 4px 14px -6px rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); }
+.home-top .icon-btn.on-photo { background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.35); border-radius: 50%; width: 38px; height: 38px; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+
+/* ---- ヘッダー（帯・写真）: 光と影で奥行き ---- */
+.hero, .home-band { box-shadow: 0 18px 40px -22px rgba(26, 25, 70, 0.6); }
+.hero-media::after, .home-band::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(120% 80% at 85% -10%, rgba(255, 255, 255, 0.16), transparent 55%), radial-gradient(90% 70% at 0% 110%, rgba(238, 106, 77, 0.18), transparent 60%); }
+.home-band { overflow: hidden; isolation: isolate; }
+.home-band::after { z-index: -1; }
+
+/* ---- 浮かぶガラスのタブバー（スマホ幅） ---- */
+@media (max-width: 959px) {
+  :root { --tabbar-h: 70px; }
+  .tabbar {
+    left: 12px; right: 12px; bottom: max(10px, calc(var(--safe-b) - 6px)); max-width: 560px; margin: 0 auto;
+    padding: 0; border-radius: 30px; border: 0;
+    background: var(--glass); -webkit-backdrop-filter: saturate(190%) blur(26px); backdrop-filter: saturate(190%) blur(26px);
+    box-shadow: inset 0 0 0 0.5px var(--glass-line), inset 0 1px 0 var(--glass-line), 0 1px 2px rgba(30, 30, 72, 0.08), 0 16px 36px -12px rgba(30, 30, 72, 0.35);
+  }
+  .tabbar nav { height: 60px; padding: 0 6px; }
+  .tabbar a::before, .tabbar button::before { top: 6px; width: 54px; height: 48px; margin-left: -27px; border-radius: 22px; }
+  .tabbar a, .tabbar button { justify-content: center; gap: 1px; padding-top: 2px; }
+}
+@media (max-width: 959px) and (prefers-color-scheme: dark) {
+  .tabbar { box-shadow: inset 0 0 0 0.5px var(--glass-line), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 40px -12px rgba(0, 0, 0, 0.8); }
+}
+
+/* ---- シート: 角を大きく、ばねのように上がる ---- */
+.sheet { border-radius: 28px 28px 0 0; background: var(--bg); box-shadow: var(--edge), var(--shadow-pop); animation: sheetUp 0.46s var(--spring); }
+.sheet-backdrop { background: rgba(16, 15, 44, 0.38); -webkit-backdrop-filter: blur(3px) saturate(120%); backdrop-filter: blur(3px) saturate(120%); }
+.sheet-grab::before { width: 38px; background: color-mix(in srgb, var(--text) 18%, transparent); }
+.sheet-head { border-bottom: 0; }
+.sheet-head h2 { font-weight: 700; }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
+
+/* ---- トースト: すりガラス ---- */
+.toast { background: color-mix(in srgb, #22214a 86%, transparent); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-radius: 18px; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 18px 40px -12px rgba(16, 15, 44, 0.55); }
+
+/* ---- 小物 ---- */
+.badge { border-radius: 999px; padding: 0 8px; }
+.glyph.stay, .res-row .glyph, .tc-media { box-shadow: inset 0 0 0 0.5px rgba(30, 30, 72, 0.06); }
+.tc-media { box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 6px 14px -8px rgba(30, 30, 72, 0.5); }
+.import-cta { box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--accent) 25%, transparent); }
+.progress { box-shadow: inset 0 1px 1px rgba(30, 30, 72, 0.08); }
+.progress > span { background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.25), transparent); }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+.row > .text-btn, .row > .btn.small { flex: none; white-space: nowrap; }
+.row > .input { flex: 1; min-width: 0; }

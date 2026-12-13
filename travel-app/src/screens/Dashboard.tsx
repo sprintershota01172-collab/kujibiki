@@ -164,9 +164,11 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   const [panelSel, setPanel] = useState<PanelKey | null>(qTab === 'plan' || qTab === 'book' || qTab === 'todo' || qTab === 'wx' ? qTab : null);
   const panel: PanelKey = panelSel && panels.some((p) => p.key === panelSel) ? panelSel : panels[0].key;
   // 画面に収まるまで、タブの中の行数を減らす（縦スクロールなし）
-  const ROWS = [6, 5, 4, 3, 2, 1];
+  const ROWS = [6, 5, 4, 3, 2, 1, 1];
   const step = useFitStep(ROWS.length - 1, [panel, timeline.length, bookingRows.length, todoRows.length, tripWx.length, focus?.key ?? '', pinned.length]);
   const rows = ROWS[step];
+  // いちばん詰めた段階では、すぐ見る書類のチップも省く（「すべて」から開ける）
+  const showChips = step < ROWS.length - 1;
 
   return (
     <div className="screen trip-overview">
@@ -344,14 +346,14 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
             ) : (
               <div className="res-stack">
                 {bookingRows.slice(0, rows).map((r) => r.node)}
-                {bookingRows.length > rows && (
+                {bookingRows.length > rows && showChips && (
                   <button className="text-btn tl-more left" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
                     ほか {bookingRows.length - rows} 件
                   </button>
                 )}
               </div>
             )}
-            {pinnedChips}
+            {showChips && pinnedChips}
           </>
         )}
 
