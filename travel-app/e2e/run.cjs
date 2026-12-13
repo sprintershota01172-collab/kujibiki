@@ -93,6 +93,16 @@ async function touchSwipe(cdp, page, loc, dx, dy, steps = 12) {
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
+async function edgeSwipe(cdp, page, x0, dx, steps = 14, wait = 16) {
+  const y = 420;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (dx * i) / steps, y: y + i * 0.5 }] });
+    await page.waitForTimeout(wait);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(700);
+}
 async function pickDate(page, sel, isoDate) {
   await page.locator(sel).click();
   const sh = page.locator('.picker-sheet');
@@ -592,6 +602,36 @@ function check(name, ok, detail = '') {
     await page.locator('.sample-note').waitFor({ state: 'detached', timeout: 5000 });
     const afterTrips = (await readDb(page, 'trips')).filter((t) => t.deleted !== 1);
     check('サンプル: 削除するとサンプルだけ消え、自分の旅行は残る', !afterTrips.some((t) => t._sample === 1) && afterTrips.some((t) => t.id === tripId), afterTrips.map((t) => t.name).join(' / '));
+
+    // 8c. 左端からスワイプして戻る（ホーム画面に追加したアプリと同じ条件: standalone）
+    {
+      const sctx = await browser.newContext({ ...devices['iPhone 15'], locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+      await sctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true }));
+      await mockApis(sctx);
+      const sp = await sctx.newPage();
+      sp.on('pageerror', (e) => errors.push(String(e)));
+      sp.on('dialog', (d) => d.accept());
+      const scdp = await sctx.newCDPSession(sp);
+      await sp.goto(`${base}#/settings`);
+      await sp.getByRole('button', { name: /ハワイのサンプルを追加/ }).click();
+      await sp.locator('.trip-head-v11').waitFor({ timeout: 8000 });
+      const tid = sp.url().match(/#\/t\/([^/?]+)/)[1];
+      await sp.goto(`${base}#/t/${tid}/schedule`);
+      await sp.locator('.nav-back').first().waitFor();
+      await sp.waitForTimeout(500);
+      await edgeSwipe(scdp, sp, 10, 70, 10, 40);
+      check('スワイプで戻る: 短く動かしただけでは戻らない', sp.url().endsWith(`/t/${tid}/schedule`), sp.url());
+      await edgeSwipe(scdp, sp, 160, 260);
+      check('スワイプで戻る: 画面の途中から始めた横スワイプでは戻らない', sp.url().endsWith(`/t/${tid}/schedule`), sp.url());
+      await edgeSwipe(scdp, sp, 8, 260);
+      check('スワイプで戻る: 左端から右へスワイプで「概要」に戻る', sp.url().endsWith(`#/t/${tid}`), sp.url());
+      check('スワイプで戻る: 戻った後に画面のずれ・固定が残らない', await sp.evaluate(() => !document.querySelector('.app.swiping, .swipe-shade') && getComputedStyle(document.querySelector('.app')).transform === 'none'));
+      await edgeSwipe(scdp, sp, 8, 300);
+      check('スワイプで戻る: 概要からホームへ戻る', /#\/?$/.test(sp.url()) && (await sp.locator('.page-title h1').isVisible()), sp.url());
+      await edgeSwipe(scdp, sp, 8, 300);
+      check('スワイプで戻る: ホームでは何も起きない', /#\/?$/.test(sp.url()) && !(await sp.locator('.app.swiping').count()));
+      await sctx.close();
+    }
 
     // 9. PC幅のレイアウト
     await page.setViewportSize({ width: 1280, height: 860 });
