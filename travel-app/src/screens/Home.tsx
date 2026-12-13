@@ -103,7 +103,7 @@ function TripCard({ d, now }: { d: TripData; now: number }) {
 /** カードの一行: いちばん近い予定（旅行中は次の予定、出発前は最初のフライト） */
 function nextLine(d: TripData, p: TripPhase, now: number): { icon: IconName; text: string; label?: string } {
   const { trip, flights, hotels, plans } = d;
-  if (p.phase === 'past') return { icon: 'book', text: trip.rating > 0 ? `評価 ${'★'.repeat(trip.rating)}・旅の記録` : '旅の記録をまとめる' };
+  if (p.phase === 'past') return { icon: 'calendar', text: '旅行は終わりました' };
   if (p.phase === 'draft' || !trip.startDate) return { icon: 'calendar', text: '日程を決めましょう' };
   if (p.phase === 'ongoing') {
     const nowMin = toMinutes(nowLabel(trip.timezone, now)) ?? 0;

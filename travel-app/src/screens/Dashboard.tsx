@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { addDays, deviceTimeZone, fmtDate, fmtDateShort, nowLabel, toMinutes, tzDiffHours } from '../lib/dates';
 import { db, getKV } from '../lib/db';
 import { directionsUrl, isLatLng, type MapApp } from '../lib/geo';
-import { DOC_LABEL } from '../lib/labels';
 import { mergedTimeline, type TimelineItem } from '../lib/schedule';
 import { destTitle, nodeKind, tripPhase } from '../lib/tripStatus';
 import { getWeather, weatherLabel } from '../lib/weather';
@@ -66,7 +65,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   const hotels = useTripRows('hotels', trip.id) ?? [];
   const packing = (useTripRows('packing', trip.id) ?? []).filter((i) => i.list !== 'souvenir');
   const tasks = useTripRows('tasks', trip.id) ?? [];
-  const docs = useTripRows('docs', trip.id) ?? [];
   const conflicts = useLiveQuery(() => db.conflicts.where('tripId').equals(trip.id).filter((c) => !c.resolved).count(), [trip.id]) ?? 0;
   const mapApp = useLiveQuery(() => getKV<MapApp>('mapApp', 'google'), []) ?? 'google';
   const wx = useAsync(async () => (isLatLng(trip.lat, trip.lng) ? getWeather(trip.lat!, trip.lng!) : null), [trip.lat, trip.lng, online]);
@@ -99,16 +97,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   const packLeft = packing.length - packDone;
   const tasksLeft = tasks.filter((t) => !t.done);
   const toBook = plans.filter((p) => p.needsBooking && !p.booked);
-  const pinned = docs.filter((d) => d.pinned);
-  const pinnedChips = pinned.length > 0 && (
-    <div className="chips pinned-docs" aria-label="すぐ見る書類">
-      {pinned.map((d) => (
-        <button key={d.id} className="chip" onClick={() => navigate(`/t/${trip.id}/docs?open=${d.id}`)}>
-          <Icon name={DOC_LABEL[d.type].icon} /> {d.title}
-        </button>
-      ))}
-    </div>
-  );
   const diff = tzDiffHours(deviceTimeZone(), tz, now);
   const wxNow = current_wx ? weatherLabel(current_wx.code) : todayWx ? weatherLabel(todayWx.code) : null;
 
@@ -288,7 +276,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
               </div>
             )}
           </div>
-          {pinned.length > 0 && pinnedChips}
         </section>
         </div>
       ) : (
