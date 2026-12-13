@@ -2064,3 +2064,74 @@ body .ov-day, body .ov-day *, body .badge, body .badge *, body .tool-n, body .da
 body .chip, body .chip *, body .seg button, body .segmented button, body .btn, body .btn *, body .it-go, body .icon-btn, body .fab,
 body .dash-count, body [class*='count'] { line-height: 1.3 !important; }
 body .ov-day { height: auto; min-height: 50px; padding-top: 5px; padding-bottom: 5px; }
+
+/* =========================================================
+   v15 Frame — 全ページ共通の3つの枠（位置と大きさを固定）
+   枠1 .frame-top（要約・高さ固定）→ 枠2 .frame-ctl（切り替え・高さ固定）→ 枠3 .frame-main（一覧・残りを全部使い、枠の中でスクロール）
+   ========================================================= */
+:root { --frame-top-h: 72px; --frame-ctl-h: 46px; --frame-gap: 8px; }
+.screen.framed {
+  height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 10px);
+}
+.screen.framed > * { flex: none; }
+.screen.framed > .frame-top, .screen.framed > .frame-main { background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line); }
+.screen.framed > .frame-top {
+  height: var(--frame-top-h); margin: 2px 0 0; padding: 6px 12px; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+}
+.frame-top .ft-row { display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; height: 19px; line-height: 19px !important; color: var(--text2); text-align: left; white-space: nowrap; }
+.frame-top .ft-row > * { line-height: 19px !important; }
+.frame-top .ft-row .grow { flex: 1; min-width: 0; color: var(--text); }
+.frame-top .ft-k { flex: none; color: var(--text); }
+.frame-top .ft-t { flex: none; color: var(--text2); font-variant-numeric: tabular-nums; }
+.frame-top .ft-tap { padding: 0; background: none; }
+.frame-top .ft-tap svg { flex: none; color: var(--text3); }
+.frame-top .ft-facts { gap: 12px; color: var(--text2); overflow: hidden; }
+.frame-top .ft-facts > * { display: inline-flex; align-items: center; gap: 3px; flex: none; padding: 0; background: none; color: inherit; }
+.frame-top .ft-facts svg { width: 13px; height: 13px; }
+.frame-top .status-pill { flex: none; height: 19px; padding: 0 7px; }
+.frame-top .it-go { height: 20px; margin-left: 2px; }
+.frame-top .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; }
+.frame-top .bar > span { display: block; height: 100%; border-radius: 2px; background: var(--text); }
+.frame-top .bar.over > span { background: var(--danger); }
+.frame-top .ft-act { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--fill); color: var(--text); }
+.frame-top .ft-act svg { width: 12px; height: 12px; }
+
+.screen.framed > .frame-ctl { height: var(--frame-ctl-h); margin-top: var(--frame-gap); display: flex; align-items: center; min-width: 0; }
+.frame-ctl > * { flex: 1; min-width: 0; margin: 0 !important; }
+.frame-ctl .segmented, .frame-ctl .seg { height: 34px; }
+
+.screen.framed > .frame-main {
+  flex: 1 1 0; min-height: 0; margin-top: var(--frame-gap); padding: 2px 12px 14px;
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.screen.framed > .frame-main > :first-child { margin-top: 0; }
+
+/* 概要: 日付の帯を枠2に収める（2行の小さなボタン） */
+.frame-ctl .ov-days { margin: 0 calc(var(--gutter) * -1) !important; padding: 0 var(--gutter); gap: 6px; height: 100%; align-items: center; }
+.frame-ctl .ov-day { width: 54px; height: 40px; min-height: 0 !important; padding: 0 !important; border-radius: 12px; gap: 0; box-shadow: inset 0 0 0 1px var(--line); background: var(--surface); }
+.frame-ctl .ov-day.on { box-shadow: none; background: var(--accent-fill); color: var(--on-accent); }
+.frame-ctl .ov-day.on .dp-k, .frame-ctl .ov-day.on small { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
+.frame-ctl .ov-day:not(.on) .dp-k { color: var(--text3); }
+.frame-ctl .ov-day .dp-d small { margin-left: 1px; }
+.trip-overview .frame-main .wx-inline svg { width: 13px; height: 13px; vertical-align: -2px; }
+.screen.framed > .tool-strip { margin-top: var(--frame-gap); }
+.tool.warn .tool-n { background: var(--bk-need); color: #fff; }
+.frame-top .ft-nav { width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; flex: none; }
+.frame-top .ft-nav svg { width: 15px; height: 15px; }
+.frame-top .ft-nav:disabled { opacity: 0.3; }
+.frame-top .wx-inline { display: inline; }
+.frame-top .wx-inline svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px; }
+.frame-top .ft-need { color: var(--bk-need); }
+.frame-top .bar.ok > span { background: var(--bk-done); }
+.frame-top .ft-bar { flex: 1; height: 6px; margin: 0; }
+.frame-top.money-card .money-big { margin: 0; letter-spacing: 0 !important; }
+.frame-top.money-facts, .frame-top .money-facts { display: flex; gap: 12px; margin: 0; padding: 0; border: 0; }
+.frame-top .money-facts > span { flex: none; }
+.frame-ctl .day-strip { margin: 0 calc(var(--gutter) * -1) !important; padding: 0 var(--gutter); height: 100%; align-items: center; border-bottom: 0; }
+.frame-ctl .day-strip button { padding-top: 2px; padding-bottom: 3px; }
+.screen.framed > .frame-main.itin-wrap { min-height: 0; touch-action: pan-y; }
+.screen.framed .itin-hint { margin: 10px 0 0; }
+.screen.framed > .frame-main .section-title:first-child { margin-top: 2px; }
+.screen.framed > .frame-main > .chips:first-child { margin-top: 8px; }

@@ -272,47 +272,49 @@ export default function Budget() {
   const used = s.confirmed + s.planned;
 
   return (
-    <div className="screen">
+    <div className="screen framed budget">
       <NavBar title="お金" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<SyncBadge />} />
 
-      <div className="card money-card">
-        <div className="hstack" style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <div style={{ minWidth: 0 }}>
-            <div className="caption">{trip.budget > 0 ? '残り予算' : '合計（確定＋予定）'}</div>
-            <div className="money-big" style={{ color: trip.budget > 0 && s.remaining < 0 ? 'var(--danger)' : undefined }}>{fmtMoney(trip.budget > 0 ? s.remaining : used, H)}</div>
-          </div>
+      <section className="frame-top money-card" aria-label="予算の状況">
+        <div className="ft-row">
+          <b className="ft-k">{trip.budget > 0 ? '残り予算' : '合計'}</b>
+          <span className="grow ellipsis money-big" style={{ color: trip.budget > 0 && s.remaining < 0 ? 'var(--danger)' : undefined }}>{fmtMoney(trip.budget > 0 ? s.remaining : used, H)}</span>
           {trip.budget > 0 && (
-            <div className="caption" style={{ textAlign: 'right', flex: 'none' }}>
-              予算 {fmtMoney(trip.budget, H)}
-              <br />
-              <b style={{ color: used > trip.budget ? 'var(--danger)' : 'var(--text)' }}>{Math.round((used / trip.budget) * 100)}%</b> 使用
-            </div>
+            <span className="ft-t">
+              予算 {fmtMoney(trip.budget, H)} · <span style={{ color: used > trip.budget ? 'var(--danger)' : undefined }}>{Math.round((used / trip.budget) * 100)}%</span> 使用
+            </span>
           )}
         </div>
-        {used > 0 && (
-          <div className="stackbar" style={{ marginTop: 12 }} aria-label="カテゴリ別の内訳">
-            {EXPENSE_CATEGORIES.map((c) => {
-              const v = categoryTotal(s, c);
-              return v > 0 ? <span key={c} title={EXPENSE_LABEL[c].label} style={{ width: `${(v / Math.max(used, trip.budget || 0)) * 100}%`, background: EXPENSE_LABEL[c].color }} /> : null;
-            })}
-          </div>
-        )}
-        <div className="money-facts">
-          <div><span>確定</span><b>{fmtMoney(s.confirmed, H)}</b></div>
-          <div><span>予定</span><b>{fmtMoney(s.planned, H)}</b></div>
-          <div><span>未払い</span><b style={{ color: s.unpaid > 0 ? 'var(--warn)' : undefined }}>{fmtMoney(s.unpaid, H)}</b></div>
+        <div className="ft-row">
+          {used > 0 ? (
+            <div className="stackbar ft-bar" aria-label="カテゴリ別の内訳">
+              {EXPENSE_CATEGORIES.map((c) => {
+                const v = categoryTotal(s, c);
+                return v > 0 ? <span key={c} title={EXPENSE_LABEL[c].label} style={{ width: `${(v / Math.max(used, trip.budget || 0)) * 100}%`, background: EXPENSE_LABEL[c].color }} /> : null;
+              })}
+            </div>
+          ) : (
+            <span className="grow faint">支出はまだありません</span>
+          )}
         </div>
+        <div className="ft-row money-facts">
+          <span>確定 {fmtMoney(s.confirmed, H)}</span>
+          <span>予定 {fmtMoney(s.planned, H)}</span>
+          <span style={{ color: s.unpaid > 0 ? 'var(--bk-need)' : undefined }}>未払い {fmtMoney(s.unpaid, H)}</span>
+        </div>
+      </section>
+
+      <div className="frame-ctl">
+        <Segmented value={tab} onChange={setTab} options={[{ value: 'list', label: '支出' }, { value: 'category', label: 'カテゴリ' }, { value: 'settle', label: '精算' }]} label="表示" />
       </div>
+
+      <div className="frame-main">
       {noRate.length > 0 && (
-        <div className="banner warn" style={{ marginTop: 12 }}>
+        <div className="banner warn" style={{ marginTop: 8 }}>
           <Icon name="alert" />
           <div className="grow">為替レート未設定の支出が{noRate.length}件あります（円換算に含まれていません）。タップしてレートを入力してください。</div>
         </div>
       )}
-
-      <div style={{ margin: '16px 0 10px' }}>
-        <Segmented value={tab} onChange={setTab} options={[{ value: 'list', label: '支出' }, { value: 'category', label: 'カテゴリ' }, { value: 'settle', label: '精算' }]} label="表示" />
-      </div>
 
       {tab === 'list' && (
         <>
@@ -452,6 +454,7 @@ export default function Budget() {
         </>
       )}
       {trip.localCurrency !== H && <RateFooter />}
+      </div>
 
       {!readOnly && (
         <button className="fab" aria-label="支出を追加" onClick={() => setEditing('new')}>

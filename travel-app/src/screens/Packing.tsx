@@ -245,7 +245,11 @@ export default function Packing() {
   const { trip, readOnly } = useTripCtx();
   const { query } = useRoute();
   const toast = useToast();
-  const items = (useTripRows('packing', trip.id) ?? []).filter((i) => i.list !== 'souvenir');
+  const allPack = useTripRows('packing', trip.id) ?? [];
+  const items = allPack.filter((i) => i.list !== 'souvenir');
+  const souvenirs = allPack.filter((i) => i.list === 'souvenir');
+  const tasksAll = useTripRows('tasks', trip.id) ?? [];
+  const tasksLeft = tasksAll.filter((t) => !t.done).length;
   const qt = query.get('tab');
   const [tab, setTab] = useState<'items' | 'tasks' | 'souvenir'>(qt === 'tasks' || qt === 'souvenir' ? qt : 'items');
   const [who, setWho] = useState<string>('all');
@@ -276,25 +280,32 @@ export default function Packing() {
   };
 
   return (
-    <div className="screen">
+    <div className="screen framed packing">
       <TripHeader title="持ち物・準備" right={<SyncBadge />} />
-      <Segmented value={tab} onChange={setTab} options={[{ value: 'items', label: `持ち物 ${items.length ? `${done}/${items.length}` : ''}` }, { value: 'tasks', label: 'やること' }, { value: 'souvenir', label: 'お土産' }]} label="表示" />
-      <div style={{ height: 12 }} />
+      <section className="frame-top" aria-label="準備の状況">
+        <div className="ft-row">
+          <b className="ft-k">準備完了 {pct}%</b>
+          <div className="bar ok" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
+        </div>
+        <div className="ft-row">
+          <span className="grow ellipsis">
+            {phase.phase === 'upcoming' ? `出発まであと${phase.daysUntil}日 · ` : ''}持ち物 残り{items.length - done}件 · やること 残り{tasksLeft}件
+          </span>
+        </div>
+        <div className="ft-row">
+          <span className="grow ellipsis">お土産 {souvenirs.length}件{souvenirs.length ? `（用意済み ${souvenirs.filter((i) => i.checked).length}）` : ''}</span>
+        </div>
+      </section>
+      <div className="frame-ctl">
+        <Segmented value={tab} onChange={setTab} options={[{ value: 'items', label: `持ち物 ${items.length ? `${done}/${items.length}` : ''}` }, { value: 'tasks', label: 'やること' }, { value: 'souvenir', label: 'お土産' }]} label="表示" />
+      </div>
+      <div className="frame-main">
       {tab === 'tasks' ? (
         <TaskList />
       ) : tab === 'souvenir' ? (
         <SouvenirList />
       ) : (
         <>
-          {items.length > 0 && (
-            <div className="card">
-              <div className="hstack" style={{ justifyContent: 'space-between' }}>
-                <b style={{ fontSize: 13 }}>準備完了 {pct}%</b>
-                <span className="caption">{phase.phase === 'upcoming' ? `出発まであと${phase.daysUntil}日 · ` : ''}残り{items.length - done}件</span>
-              </div>
-              <div className="progress ok" style={{ marginTop: 8 }}><span style={{ width: `${pct}%` }} /></div>
-            </div>
-          )}
           {trip.travelers.length > 1 && (
             <div className="chips" style={{ marginTop: 12 }}>
               <button className={`chip${who === 'all' ? ' on' : ''}`} onClick={() => setWho('all')}>全員</button>
@@ -376,6 +387,7 @@ export default function Packing() {
           )}
         </>
       )}
+      </div>
       {suggest && <SuggestSheet onClose={() => setSuggest(false)} />}
       {edit && <ItemSheet item={edit} onClose={() => setEdit(null)} />}
     </div>

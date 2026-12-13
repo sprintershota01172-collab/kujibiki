@@ -193,7 +193,7 @@ function check(name, ok, detail = '') {
     const tripUrl = page.url();
     const tripId = tripUrl.split('#/t/')[1].split('/')[0];
     await page.getByText('今日の予定').first().waitFor({ timeout: 5000 }).catch(() => {});
-    check('旅行作成 → ダッシュボード表示', await page.locator('.trip-head-v11 h1').filter({ hasText: '台北' }).isVisible());
+    check('旅行作成 → ダッシュボード表示', await page.locator('.trip-overview .nav-title b').filter({ hasText: '台北' }).isVisible());
     await shot('03-dashboard');
 
     // 3. 予定を追加（重複警告）
@@ -554,7 +554,7 @@ function check(name, ok, detail = '') {
       await page.getByRole('button', { name: /一括登録/ }).click();
       await page.getByText('登録しました').first().waitFor({ timeout: 10000 });
       await page.getByRole('button', { name: '旅行の概要へ' }).click();
-      const newTrip = await page.locator('.trip-head-v11 h1').first().textContent({ timeout: 5000 }).catch(() => '');
+      const newTrip = await page.locator('.trip-overview .nav-title b').first().textContent({ timeout: 5000 }).catch(() => '');
       check('資料から新しい旅行を作成（行き先・期間）', /ソウル/.test(newTrip || ''), newTrip || '');
       const newId = page.url().split('#/t/')[1].split('/')[0];
       const db2 = await page.evaluate((id) => new Promise((res) => {
@@ -597,7 +597,7 @@ function check(name, ok, detail = '') {
     // 8b. サンプル旅行（ハワイ）: 設定から追加 → ホームにお知らせ → 削除しても自分の旅行は残る
     await page.goto(`${base}#/settings`);
     await page.getByRole('button', { name: /ハワイのサンプルを追加/ }).click();
-    await page.locator('.trip-head-v11 h1').filter({ hasText: 'ホノルル' }).waitFor({ timeout: 8000 });
+    await page.locator('.trip-overview .nav-title b').filter({ hasText: 'ホノルル' }).waitFor({ timeout: 8000 });
     const sampleTrips = (await readDb(page, 'trips')).filter((t) => t._sample === 1 && t.deleted !== 1);
     const samplePlans = (await readDb(page, 'plans')).filter((p) => sampleTrips[0] && p.tripId === sampleTrips[0].id);
     check('サンプル: ハワイの旅行を追加（予定・フライト・ホテル付き）', sampleTrips.length === 1 && samplePlans.length > 10, `${sampleTrips.length} trip / ${samplePlans.length} plans`);
@@ -739,6 +739,21 @@ function check(name, ok, detail = '') {
       await sp.goto(`${base}#/t/${tid}/schedule`);
       await sp.waitForTimeout(500);
       check('旅程: 日付未定の行きたい場所は警告ではなくリンクで表示', (await sp.locator('.wish-link').count()) === 1 && (await sp.locator('.banner.warn').count()) === 0);
+      // 枠の位置: 全ページで「要約・切り替え・一覧」の枠が同じ位置・同じ高さ
+      {
+        const rects = {};
+        for (const pg of ['', 'schedule', 'bookings', 'budget', 'packing']) {
+          await sp.goto(`${base}#/t/${tid}${pg ? '/' + pg : ''}`);
+          await sp.locator('.screen.framed .frame-main').waitFor({ timeout: 5000 });
+          await sp.waitForTimeout(400);
+          rects[pg || 'overview'] = await sp.evaluate(() => ['.frame-top', '.frame-ctl', '.frame-main'].map((q) => { const r = document.querySelector('.screen.framed ' + q).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }).concat([[document.documentElement.scrollHeight - innerHeight, 0]]));
+        }
+        const ref = JSON.stringify(rects.schedule);
+        const same = ['bookings', 'budget', 'packing'].every((k) => JSON.stringify(rects[k]) === ref) && JSON.stringify(rects.overview.slice(0, 2)) === JSON.stringify(rects.schedule.slice(0, 2)) && rects.overview[2][0] === rects.schedule[2][0];
+        check('枠: 全ページで要約・切り替え・一覧の枠が同じ位置と高さ（ページ全体はスクロールしない）', same && Object.values(rects).every((r) => r[3][0] <= 0), JSON.stringify(rects));
+        const o = rects.overview;
+        check('枠: 概要は予定の枠がいちばん大きい', o[2][1] > o[0][1] * 3 && o[2][1] > 300, `${o[2][1]}px`);
+      }
       await sctx.close();
     }
 
