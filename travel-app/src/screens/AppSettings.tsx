@@ -8,6 +8,8 @@ import type { MapApp } from '../lib/geo';
 import { setActorName } from '../lib/repo';
 import { joinSharedTrip } from '../lib/sync/manager';
 import { importBundle } from '../lib/transfer';
+import { addHawaiiSample, listSampleTrips, removeSamples } from '../lib/sample';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { clean } from '../lib/validate';
 import { Field, Segmented } from '../ui/form';
 import { Icon } from '../ui/Icon';
@@ -187,6 +189,7 @@ function DataSection() {
         </div>
       </div>
       <p className="list-footer">データはこの端末に自動保存され、オフラインでも使えます（共有中の旅行はクラウドにも保存）。</p>
+      <SampleSection />
       <input
         ref={input}
         type="file"
@@ -336,5 +339,76 @@ function UpdateRow() {
       </div>
       {state === 'checking' || state === 'updating' ? <span className="spinner" /> : <span className="chev"><Icon name="chev" /></span>}
     </button>
+  );
+}
+
+/** サンプル旅行（ハワイ）の追加・削除。自分で作った旅行には触れない */
+function SampleSection() {
+  const toast = useToast();
+  const samples = useLiveQuery(listSampleTrips, []);
+  const [busy, setBusy] = useState(false);
+  if (samples === undefined) return null;
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      toast.show(errorText(e), { kind: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <div className="section-title">サンプル</div>
+      <div className="list">
+        {samples.length > 0 ? (
+          <>
+            <button className="row indent" onClick={() => navigate(`/t/${samples[0].id}`)}>
+              <Glyph icon="sparkle" />
+              <div className="grow">
+                <div className="label">{samples[0].name}</div>
+                <div className="sub">使い方を見るための架空のデータです</div>
+              </div>
+              <span className="chev"><Icon name="chev" /></span>
+            </button>
+            <button
+              className="row danger"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  if (!window.confirm('サンプルの旅行を削除しますか？（自分で作った旅行は消えません）')) return;
+                  const n = await removeSamples();
+                  toast.show(n ? 'サンプルを削除しました' : 'サンプルはありません');
+                })
+              }
+            >
+              <Icon name="trash" size={19} />
+              <div className="grow label">サンプルを削除</div>
+            </button>
+          </>
+        ) : (
+          <button
+            className="row indent"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                const id = await addHawaiiSample();
+                toast.show('ハワイのサンプルを追加しました');
+                navigate(`/t/${id}`);
+              })
+            }
+          >
+            <Glyph icon="sparkle" />
+            <div className="grow">
+              <div className="label">ハワイのサンプルを追加</div>
+              <div className="sub">5泊7日の架空の旅行（フライト・ホテル・予定・予算・持ち物）</div>
+            </div>
+          </button>
+        )}
+      </div>
+      <p className="list-footer">サンプルはこの端末にだけ保存されます。削除しても自分で作った旅行には影響しません。</p>
+    </>
   );
 }

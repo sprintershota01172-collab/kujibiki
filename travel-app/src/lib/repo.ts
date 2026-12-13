@@ -20,6 +20,9 @@ function emit(tripId: ID) {
   }
 }
 
+/** 端末のデータを直接書き換えたあと（サンプルの追加など）に購読側へ知らせる */
+export const emitChange = emit;
+
 let actorName: string | null = null;
 /** 「誰が更新したか」に記録する表示名 */
 export async function actor(): Promise<string> {

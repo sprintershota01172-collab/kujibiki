@@ -5,7 +5,7 @@
  */
 import { addDays, fmtDateShort, todayIn } from './dates';
 import { fmtMoney, PLAN_LABEL } from './labels';
-import { mergedTimeline } from './schedule';
+import { mergedTimeline, uncoveredNights } from './schedule';
 import type { Expense, Flight, Hotel, Plan, Task, Trip } from './types';
 
 export interface AnswerData {
@@ -94,8 +94,7 @@ export function answer(intent: Intent, d: AnswerData, now = Date.now()): string 
     }
     case 'unbooked': {
       const l = d.plans.filter((p) => p.needsBooking && !p.booked);
-      const nights: string[] = [];
-      for (let x = d.trip.startDate; x < d.trip.endDate; x = addDays(x, 1)) if (!d.hotels.some((h) => x >= h.checkInDate && x < h.checkOutDate)) nights.push(x);
+      const nights = uncoveredNights(d.trip.startDate, d.trip.endDate, d.hotels, d.flights);
       const lines = l.map((p) => `・${PLAN_LABEL[p.type].label} ${p.title}（${p.date ? fmtDateShort(p.date) : '日付未定'}）`);
       if (d.hotels.length || nights.length) if (nights.length) lines.push(`・宿泊先が未登録の夜: ${nights.map(fmtDateShort).join('、')}`);
       return lines.length ? `まだ予約していないものです。\n${lines.join('\n')}` : '未予約の場所はありません（予定の「要予約」をオンにすると管理できます）。';

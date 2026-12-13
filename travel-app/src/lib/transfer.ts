@@ -6,7 +6,7 @@ import { actor } from './repo';
 import { SYNC_TABLES, type ID, type Meta, type SyncTable, type Trip } from './types';
 
 export const BUNDLE_FORMAT = 'tabiori-trip';
-const LOCAL_FIELDS = ['_dirty', '_ver', '_base', '_shared', '_role', '_lastRev', '_uploaded'];
+const LOCAL_FIELDS = ['_dirty', '_ver', '_base', '_shared', '_role', '_lastRev', '_uploaded', '_sample'];
 const MAX_BUNDLE_BYTES = 200 * 1024 * 1024;
 
 export interface TripBundle {
@@ -90,6 +90,11 @@ export async function importBundle(file: File, mode: 'copy' | 'overwrite'): Prom
     bundle = remapIds(bundle);
     bundle.trip.name = bundle.trip.name.endsWith('（コピー）') ? bundle.trip.name : `${bundle.trip.name}（コピー）`;
   }
+  return writeBundle(bundle, mode);
+}
+
+/** 検証済みの旅行データを端末のデータベースに書き込む（サンプル旅行の追加にも使う） */
+export async function writeBundle(bundle: TripBundle, mode: 'copy' | 'overwrite', extra: Partial<Trip> = {}): Promise<ID> {
   const who = await actor();
   const now = Date.now();
   const tripId = bundle.trip.id;
@@ -99,7 +104,7 @@ export async function importBundle(file: File, mode: 'copy' | 'overwrite'): Prom
     if (mode === 'overwrite') {
       for (const t of tableNames) await (db[t] as unknown as import('dexie').Table<Meta, string>).where('tripId').equals(tripId).delete();
     }
-    await db.trips.put({ ...touch(bundle.trip), id: tripId, _shared: 0 });
+    await db.trips.put({ ...touch(bundle.trip), id: tripId, _shared: 0, ...extra });
     for (const t of tableNames) {
       const rows = bundle.tables[t] ?? [];
       await (db[t] as unknown as import('dexie').Table<Meta, string>).bulkPut(rows.map(touch));

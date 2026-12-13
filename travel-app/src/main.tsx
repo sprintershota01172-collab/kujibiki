@@ -11,6 +11,9 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
+// 初めて開いた端末に一度だけ、ハワイのサンプル旅行を入れる（設定・ホームから削除でき、削除後は戻さない）
+void import('./lib/sample').then((m) => m.seedSampleOnce());
+
 // Service Worker（オフライン対応・自動更新）
 // ホーム画面のアプリは起動したままのことが多いので、アプリに戻ってきたときにも新しい版を確認する
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

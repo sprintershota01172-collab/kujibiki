@@ -73,6 +73,8 @@ export interface Trip extends Meta {
   _role?: Role;
   /** 最後に取り込んだサーバー rev（ローカル専用フィールド） */
   _lastRev?: number;
+  /** アプリが入れたサンプル旅行（ローカル専用フィールド。設定・ホームからまとめて削除できる） */
+  _sample?: 0 | 1;
 }
 
 export type Role = 'owner' | 'editor' | 'viewer';
