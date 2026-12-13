@@ -771,6 +771,12 @@ function check(name, ok, detail = '') {
         const sched = await sp.evaluate(() => { const m = document.querySelector('.trip-overview .frame-main').getBoundingClientRect(); const b = document.querySelector('.trip-overview .ov-sched').getBoundingClientRect(); return [Math.round(m.width), Math.round(b.width)]; });
         check('概要: 右の列（最初の予定・残りの金額など）をなくし、予定の枠が横いっぱい', (await sp.locator('.ov-side, .side-tile').count()) === 0 && sched[0] === sched[1], JSON.stringify(sched));
         check('概要: 「予約」「お金」は下の道具の列（行きたい場所などと同じ並び）', tools[0] === '予約' && tools[1] === 'お金' && tools.includes('行きたい場所'), tools.join(','));
+        await sp.locator('.tool-strip .tool', { hasText: 'すべて' }).click();
+        await sp.locator('.sheet').waitFor();
+        const sheetText = await sp.locator('.sheet').innerText();
+        await sp.keyboard.press('Escape');
+        await sp.locator('.sheet').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+        check('概要: 「旅の記録」「書類」は道具の列・メニューに出さない（すぐ見る書類の札もなし）', !tools.includes('旅の記録') && !tools.includes('書類') && !/旅の記録|書類/.test(sheetText) && (await sp.locator('.pinned-docs').count()) === 0, tools.join(','));
         await sp.locator('.tool-strip .tool', { hasText: '予約' }).click();
         await sp.waitForURL(/\/bookings$/);
         check('概要: 道具の「予約」から予約ページへ（下のタブは概要のまま）', (await sp.locator('.tabbar nav a.on').first().innerText()).includes('概要'));

@@ -26,7 +26,7 @@ export function tripPhase(t: Pick<Trip, 'startDate' | 'endDate' | 'timezone'>, n
 
 export function phaseLabel(p: TripPhase): string {
   if (p.phase === 'draft') return '日程未定';
-  if (p.phase === 'past') return '旅の記録';
+  if (p.phase === 'past') return '旅行済み';
   if (p.phase === 'ongoing') return `旅行中 ${p.dayIndex}日目`;
   if (p.daysUntil === 0) return '今日出発';
   if (p.daysUntil === 1) return '明日出発';
