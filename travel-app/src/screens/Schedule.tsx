@@ -22,7 +22,7 @@ import { errorText, useToast } from '../ui/toast';
 import { useDaySwipe } from '../ui/daySwipe';
 import { retimeAfterReorder, spanMinutes } from '../lib/datetime';
 import { PlanForm } from './PlanForm';
-import { ScheduleViewSwitch, SyncBadge, useTripCtx } from './TripShell';
+import { SyncBadge, useTripCtx } from './TripShell';
 
 type RowPos = { first: boolean; last: boolean };
 
@@ -337,6 +337,7 @@ export default function Schedule() {
 
   const curIdx = days.indexOf(date);
   useDaySwipe(swipeRef, {
+    target: '.itin-day',
     canPrev: curIdx > 0,
     canNext: curIdx >= 0 && curIdx < days.length - 1,
     onPrev: () => { setDir('prev'); setDate(days[curIdx - 1]); },
@@ -377,7 +378,7 @@ export default function Schedule() {
   const pos = (k: number): RowPos => ({ first: k === 0, last: k === entries.length - 1 && !tonight });
 
   return (
-    <div className="screen schedule">
+    <div className="screen framed schedule">
       <NavBar
         title="旅程"
         sub={trip.name}
@@ -394,8 +395,38 @@ export default function Schedule() {
           </>
         }
       />
-      <ScheduleViewSwitch view="list" />
+      <section className="frame-top day-top" aria-label="この日の概要">
+        <div className="ft-row">
+          <b className="ft-k">{dayIdx + 1}日目 · {fmtDate(date)}</b>
+          <span className="grow" />
+          <button className="icon-btn ft-nav" onClick={() => go(-1)} disabled={dayIdx <= 0} aria-label="前の日へ">
+            <Icon name="back" />
+          </button>
+          <button className="icon-btn ft-nav" onClick={() => go(1)} disabled={dayIdx >= days.length - 1} aria-label="次の日へ">
+            <Icon name="chev" />
+          </button>
+          <button className="ft-act" onClick={() => navigate(`/t/${trip.id}/map`)} aria-label="地図で見る">
+            <Icon name="map" /> 地図
+          </button>
+        </div>
+        <div className="ft-row">
+          <span className="grow ellipsis">
+            {dayWx && (
+              <span className="wx-inline">
+                <Icon name={weatherLabel(dayWx.code).icon} />
+                {weatherLabel(dayWx.code).label} {Math.round(dayWx.max)}°/{Math.round(dayWx.min)}°{dayWx.rain !== null ? ` · 降水${dayWx.rain}%` : ''}
+                {' · '}
+              </span>
+            )}
+            予定 {dayPlans.length}件{dayCost > 0 && ` · ${fmtMoney(dayCost, trip.localCurrency)}`}
+          </span>
+        </div>
+        <div className="ft-row">
+          <span className="grow ellipsis">{tonight ? `今夜の宿 ${tonight.name}` : '今夜の宿は未登録'}</span>
+        </div>
+      </section>
 
+      <div className="frame-ctl">
       <div className="day-strip" role="tablist" aria-label="日付">
         {days.map((d, i) => {
           const e = mdw(d);
@@ -422,32 +453,11 @@ export default function Schedule() {
         })}
       </div>
 
-      <div className="itin-wrap" ref={swipeRef}>
+      </div>
+
+      <div className="frame-main itin-wrap" ref={swipeRef}>
         <div key={date} className={`itin-day ${dir}`}>
-          <div className="day-head">
-            <div style={{ minWidth: 0 }}>
-              <h2 className="sr-only">{`${dayIdx + 1}日目 ${fmtDate(date)}`}</h2>
-              <div className="caption">
-                {dayWx && (
-                  <span className="wx-inline">
-                    <Icon name={weatherLabel(dayWx.code).icon} />
-                    {weatherLabel(dayWx.code).label} {Math.round(dayWx.max)}°/{Math.round(dayWx.min)}°{dayWx.rain !== null ? ` · 降水${dayWx.rain}%` : ''}
-                  </span>
-                )}
-                <span className="wx-inline">
-                  予定 {dayPlans.length}件{dayCost > 0 && ` · ${fmtMoney(dayCost, trip.localCurrency)}`}
-                </span>
-              </div>
-            </div>
-            <div className="day-nav">
-              <button className="icon-btn" onClick={() => go(-1)} disabled={dayIdx <= 0} aria-label="前の日へ">
-                <Icon name="back" />
-              </button>
-              <button className="icon-btn" onClick={() => go(1)} disabled={dayIdx >= days.length - 1} aria-label="次の日へ">
-                <Icon name="chev" />
-              </button>
-            </div>
-          </div>
+          <h2 className="sr-only">{`${dayIdx + 1}日目 ${fmtDate(date)}`}</h2>
 
           {entries.length === 0 && !tonight ? (
             <div className="itin-empty">
@@ -507,7 +517,6 @@ export default function Schedule() {
             </div>
           )}
         </div>
-      </div>
       {!readOnly && dayPlans.length > 1 && <p className="caption faint itin-hint">右端のつまみで並べ替え · 左右にスワイプで日付を移動</p>}
       {!readOnly && dayPlans.length <= 1 && days.length > 1 && <p className="caption faint itin-hint">左右にスワイプで日付を移動</p>}
 
@@ -531,6 +540,7 @@ export default function Schedule() {
         </div>
       )}
 
+      </div>
       {!readOnly && (
         <button className="fab" aria-label="予定を追加" onClick={() => setEditing('new')}>
           <Icon name="plus" stroke={2} />

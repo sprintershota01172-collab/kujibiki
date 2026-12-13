@@ -11,7 +11,7 @@ import type { Flight, Hotel } from '../lib/types';
 import { clean, parseAmount, validateMoney, validateTimes, validateUrl, type Errors } from '../lib/validate';
 import { AttachmentField } from '../ui/attachments';
 import { AmountInput, CurrencySelect, Field } from '../ui/form';
-import { useFitStep, useTripRows } from '../ui/hooks';
+import { useTripRows } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 import { NameSuggestions, PlaceField } from '../ui/PlaceField';
 import { navigate } from '../ui/router';
@@ -463,31 +463,63 @@ export default function Bookings() {
 
   const sortedFlights = [...flights].sort((x, y) => (flightTiming(x).depUtc ?? 0) - (flightTiming(y).depUtc ?? 0));
   const sortedHotels = [...hotels].sort((x, y) => x.checkInDate.localeCompare(y.checkInDate));
-  // 画面に収まるまで各欄の表示件数を減らす（縦スクロールなし）。「ほか N 件」で全件を表示
-  const [open, setOpen] = useState({ flights: false, hotels: false, res: false });
-  const LEVELS = [
-    { cap: 6, res: 4 },
-    { cap: 4, res: 3 },
-    { cap: 3, res: 2 },
-    { cap: 2, res: 2 },
-    { cap: 2, res: 1 },
-    { cap: 1, res: 1 },
-  ];
-  const lv = LEVELS[useFitStep(LEVELS.length - 1, [flights.length, hotels.length, reservations.length, uncovered.length, readOnly])];
-  const cap = lv.cap;
-  const resCap = lv.res;
+  // 枠の中でスクロールするので、件数は絞らずに全部並べる。枠2で種類を切り替える
+  const [kind, setKind] = useState<'all' | 'flight' | 'hotel' | 'res'>('all');
+  const showF = kind === 'all' || kind === 'flight';
+  const showH = kind === 'all' || kind === 'hotel';
+  const showR = kind === 'all' || kind === 'res';
+  const needCount = reservations.filter((p) => !p.booked).length;
+  const nextF = sortedFlights.find((f) => (flightTiming(f).depUtc ?? Infinity) > Date.now() - 3600000) ?? sortedFlights[0];
+  const nextFm = nextF ? mdw(nextF.depDate) : null;
 
   return (
-    <div className="screen bookings">
+    <div className="screen framed bookings">
       <NavBar title="予約" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<SyncBadge />} />
-      {!readOnly && (
-        <button className="import-cta" onClick={() => navigate(`/t/${trip.id}/import`)}>
-          <Icon name="upload" />
-          <span className="grow"><b>資料から読み込む</b><small>PDF・画像から自動登録</small></span>
-          <span className="chev"><Icon name="chev" /></span>
-        </button>
-      )}
+      <section className="frame-top" aria-label="予約の状況">
+        <div className="ft-row">
+          <span className="grow ellipsis">
+            フライト {flights.length}便 · ホテル {hotels.length}軒 · 店・観光 {reservations.length - needCount}/{reservations.length} 予約済み
+          </span>
+        </div>
+        <div className="ft-row">
+          <b className="ft-k">次のフライト</b>
+          {nextF ? (
+            <>
+              <span className="ft-t">{nextFm ? `${nextFm.md}(${nextFm.wd})` : ''} {nextF.depTime}</span>
+              <span className="grow ellipsis">{nextF.fromCode || nextF.fromName} → {nextF.toCode || nextF.toName}</span>
+            </>
+          ) : (
+            <span className="grow ellipsis faint">未登録</span>
+          )}
+        </div>
+        <div className="ft-row">
+          <span className="grow ellipsis">
+            {needCount > 0 ? <span className="ft-need">未予約 {needCount}件</span> : '予約もれはありません'}
+            {uncovered.length > 0 ? ` · 宿が未登録の夜 ${uncovered.length}` : ''}
+          </span>
+          {!readOnly && (
+            <button className="ft-act" onClick={() => navigate(`/t/${trip.id}/import`)}>
+              <Icon name="upload" /> 資料から読み込む
+            </button>
+          )}
+        </div>
+      </section>
+      <div className="frame-ctl">
+        <Segmented
+          label="予約の種類"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'all', label: 'すべて' },
+            { value: 'flight', label: 'フライト' },
+            { value: 'hotel', label: 'ホテル' },
+            { value: 'res', label: '店・観光' },
+          ]}
+        />
+      </div>
+      <div className="frame-main">
 
+      {showF && <>
       <SectionTitle action={readOnly ? undefined : '追加'} onAction={() => setFlight('new')}>
         フライト{flights.length > 0 && <small>{flights.length}便</small>}
       </SectionTitle>
@@ -499,15 +531,14 @@ export default function Bookings() {
         </button>
       ) : (
         <div className="res-list">
-          {sortedFlights.slice(0, open.flights ? undefined : cap).map((f, i) => (
+          {sortedFlights.map((f, i) => (
             <FlightRow key={f.id} f={f} label={flightLabel(i, sortedFlights.length)} onOpen={() => setFlight(f)} />
           ))}
-          {!open.flights && sortedFlights.length > cap && (
-            <button className="res-more" onClick={() => setOpen({ ...open, flights: true })}>ほか {sortedFlights.length - cap} 便を表示</button>
-          )}
         </div>
       )}
 
+      </>}
+      {showH && <>
       <SectionTitle action={readOnly ? undefined : '追加'} onAction={() => setHotel('new')}>
         ホテル{hotels.length > 0 && <small>{hotels.length}軒</small>}
       </SectionTitle>
@@ -519,12 +550,9 @@ export default function Bookings() {
         </button>
       ) : (
         <div className="res-list">
-          {sortedHotels.slice(0, open.hotels ? undefined : cap).map((h) => (
+          {sortedHotels.map((h) => (
             <HotelRow key={h.id} h={h} onOpen={() => setHotel(h)} />
           ))}
-          {!open.hotels && sortedHotels.length > cap && (
-            <button className="res-more" onClick={() => setOpen({ ...open, hotels: true })}>ほか {sortedHotels.length - cap} 軒を表示</button>
-          )}
         </div>
       )}
       {uncovered.length > 0 && (
@@ -532,6 +560,8 @@ export default function Bookings() {
           <Icon name="bed" size={14} /> 宿泊先が未登録の夜: {uncovered.map((n) => fmtDateShort(n)).join('、')}
         </p>
       )}
+      </>}
+      {showR && <>
       <SectionTitle action="一覧" onAction={() => navigate(`/t/${trip.id}/spots`)}>
         店・観光の予約{reservations.length > 0 && <small>{reservations.filter((p) => p.booked).length}/{reservations.length} 予約済み</small>}
       </SectionTitle>
@@ -539,7 +569,7 @@ export default function Bookings() {
         <p className="caption" style={{ margin: '0 0 4px' }}>予約が必要な予定はありません（予定の「予約が必要」をオンにするとここに出ます）</p>
       ) : (
         <div className="res-list">
-          {reservations.slice(0, open.res ? undefined : resCap).map((p) => (
+          {reservations.map((p) => (
             <button key={p.id} className="res-row" onClick={() => navigate(`/t/${trip.id}/schedule?open=${p.id}`)}>
               <Glyph icon={PLAN_LABEL[p.type].icon} color={PLAN_LABEL[p.type].color} size="sm" />
               <span className="grow">
@@ -549,11 +579,10 @@ export default function Bookings() {
               {p.booked ? <span className="badge bk-done">予約済み</span> : <span className="badge bk-need">未予約</span>}
             </button>
           ))}
-          {!open.res && reservations.length > resCap && (
-            <button className="res-more" onClick={() => setOpen({ ...open, res: true })}>ほか {reservations.length - resCap} 件を表示</button>
-          )}
         </div>
       )}
+      </>}
+      </div>
 
       {!readOnly && (
         <button className="fab" aria-label="予約を追加" onClick={() => setAdding(true)}>
