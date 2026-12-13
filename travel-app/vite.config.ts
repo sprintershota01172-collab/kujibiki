@@ -73,6 +73,8 @@ export default defineConfig(({ mode }) => {
       outDir: '../travel',
       emptyOutDir: true,
       target: 'es2020',
+      // CSSは対応ブラウザを明示（backdrop-filter を -webkit- 付きと標準の両方で出すため）
+      cssTarget: ['safari15', 'ios15', 'chrome110', 'edge110', 'firefox115'],
       chunkSizeWarningLimit: 900,
       // フォントは data: URL に埋め込まない（CSP の font-src 'self' で拒否されるため、すべてファイルとして配信する）
       assetsInlineLimit: (file: string) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
