@@ -761,7 +761,12 @@ function check(name, ok, detail = '') {
         const b2 = await boxOf();
         check('枠: 予定が少ない日でも予定の枠の位置と大きさは変わらない', b1[0] === b2[0] && b1[1] === b2[1] && b1[2] !== b2[2], `${JSON.stringify(b1)} / ${JSON.stringify(b2)}`);
         const tabs = await sp.locator('.tabbar nav > a:not(.rail-only), .tabbar nav > button.mobile-only').allInnerTexts();
-        check('タブ: 予約・お金のタブを外し「概要・予定・その他」の3つ', tabs.map((t) => t.trim()).join(',') === '概要,予定,その他', tabs.join(','));
+        check('タブ: 予約・お金・その他のタブを外し「概要・予定」の2つ', tabs.map((t) => t.trim()).join(',') === '概要,予定', tabs.join(','));
+        await sp.locator('.tool-strip .tool', { hasText: 'すべて' }).click();
+        check('その他の機能: 概要の「すべて」から一覧を開ける', await sp.locator('.sheet').waitFor({ timeout: 3000 }).then(() => true).catch(() => false));
+        await sp.keyboard.press('Escape');
+        await sp.goto(`${base}#/t/${tid}`);
+        await sp.locator('.trip-overview .ov-side').waitFor();
         const side = await sp.locator('.ov-side .side-tile').allInnerTexts();
         check('概要: 予定の右に「最初の予定・残りの金額・予約・お金」', side.length === 4 && /最初の予定/.test(side[0]) && /残りの金額/.test(side[1]) && /予約/.test(side[2]) && /お金/.test(side[3]), side.map((t) => t.split('\n')[0]).join(' / '));
         await sp.locator('.ov-side .side-tile', { hasText: '予約' }).click();

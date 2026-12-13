@@ -265,7 +265,6 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
         </div>
       );
   }
-  const inMore = MORE.some((m) => m.key === tab && m.key !== 'bookings' && m.key !== 'budget');
 
   return (
     <TripCtx.Provider value={{ trip, readOnly }}>
@@ -281,7 +280,7 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
           <nav aria-label="旅行メニュー">
             {/* スマホ幅: 選んだタブの丸い背景がタブ間をすべって移動する */}
             {TABS.map((t) => {
-              const also = !!t.also?.includes(tab);
+              const also = !!t.also?.includes(tab) || (t.key === '' && MORE.some((m) => m.key === tab));
               const on = tab === t.key || also;
               return (
                 <a key={t.key} href={`#/t/${trip.id}${t.key ? '/' + t.key : ''}`} className={on ? (also ? 'on also' : 'on') : ''} aria-current={tab === t.key ? 'page' : undefined}>
@@ -302,11 +301,6 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
                 {m.key === 'share' && conflicts > 0 && <span className="tab-dot">{conflicts}</span>}
               </a>
             ))}
-            <button className={`mobile-only${inMore ? ' on' : ''}`} onClick={() => setMore(true)} aria-haspopup="dialog">
-              <Icon name="grid" />
-              その他
-              {conflicts > 0 && <span className="tab-dot">{conflicts}</span>}
-            </button>
           </nav>
         </div>
         <div className="trip-main">
