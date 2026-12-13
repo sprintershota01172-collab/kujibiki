@@ -20,9 +20,22 @@ interface Props {
 /** iOS風のボトムシート。下スワイプ・背景タップ・Escで閉じる */
 export function Sheet({ title, onClose, children, action, leftLabel = action ? 'キャンセル' : '閉じる', full, dirty, api, className }: Props) {
   const [closing, setClosing] = useState(false);
-  const [dy, setDy] = useState(0);
-  const start = useRef<number | null>(null);
+  // 下へ引っぱる操作は React の再描画を通さず、要素の位置を直接動かす（指に吸いつくように滑らかに）
+  const drag = useRef<{ y: number; dy: number; samples: { t: number; y: number }[] } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  const setOffset = (dy: number, animate: boolean) => {
+    const el = ref.current;
+    const bd = backdrop.current;
+    if (!el) return;
+    const t = animate ? `transform 0.42s var(--ios)` : 'none';
+    el.style.transition = t;
+    el.style.transform = dy ? `translateY(${dy}px)` : '';
+    if (bd) {
+      bd.style.transition = animate ? 'opacity 0.42s var(--ios)' : 'none';
+      bd.style.opacity = dy ? String(Math.max(0, 1 - dy / Math.max(1, el.offsetHeight))) : '';
+    }
+  };
 
   // dirty は ref で参照する。effect の依存に入れると、最初の1文字で dirty が変わった瞬間に
   // effect が再実行され、シート本体へ focus() → 入力欄のフォーカスが外れてキーボードが閉じていた。
@@ -33,11 +46,17 @@ export function Sheet({ title, onClose, children, action, leftLabel = action ? '
 
   const close = (force = false) => {
     if (!force && dirtyRef.current && !window.confirm('入力中の内容は保存されません。閉じますか？')) {
-      setDy(0);
+      setOffset(0, true);
       return;
     }
+    // 引っぱっていた位置から、そのまま下へ滑らかに閉じる
+    const el = ref.current;
+    if (el) {
+      el.style.transition = '';
+      if (backdrop.current) backdrop.current.style.transition = '';
+    }
     setClosing(true);
-    setTimeout(() => onCloseRef.current(), 220);
+    setTimeout(() => onCloseRef.current(), 300);
   };
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -91,23 +110,33 @@ export function Sheet({ title, onClose, children, action, leftLabel = action ? '
   }, []);
 
   const onDown = (e: React.PointerEvent) => {
-    start.current = e.clientY;
+    drag.current = { y: e.clientY, dy: 0, samples: [{ t: e.timeStamp, y: e.clientY }] };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   const onMove = (e: React.PointerEvent) => {
-    if (start.current === null) return;
-    setDy(Math.max(0, e.clientY - start.current));
+    const g = drag.current;
+    if (!g) return;
+    const raw = e.clientY - g.y;
+    // 上へ引っぱったときは少しだけ伸びる（ゴムのような抵抗）
+    g.dy = raw >= 0 ? raw : -Math.min(14, Math.sqrt(-raw) * 1.6);
+    g.samples.push({ t: e.timeStamp, y: e.clientY });
+    if (g.samples.length > 6) g.samples.shift();
+    setOffset(g.dy, false);
   };
   const onUp = () => {
-    if (start.current === null) return;
-    start.current = null;
-    if (dy > 110) close();
-    else setDy(0);
+    const g = drag.current;
+    if (!g) return;
+    drag.current = null;
+    const a = g.samples[0];
+    const b = g.samples[g.samples.length - 1];
+    const v = b.t > a.t ? (b.y - a.y) / (b.t - a.t) : 0; // px/ms（下向きが正）
+    if (g.dy > 110 || (v > 0.55 && g.dy > 24)) close();
+    else setOffset(0, true);
   };
 
   return createPortal(
     <>
-      <div className={`sheet-backdrop${closing ? ' closing' : ''}`} onClick={() => close()} />
+      <div ref={backdrop} className={`sheet-backdrop${closing ? ' closing' : ''}`} onClick={() => close()} />
       <div
         ref={ref}
         tabIndex={-1}
@@ -115,7 +144,6 @@ export function Sheet({ title, onClose, children, action, leftLabel = action ? '
         aria-modal="true"
         aria-label={title}
         className={`sheet${full ? ' full' : ''}${closing ? ' closing' : ''}${className ? ' ' + className : ''}`}
-        style={dy ? { transform: `translateY(${dy}px)`, transition: 'none' } : undefined}
       >
         <div className="sheet-grab" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
         <div className="sheet-head" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>

@@ -1786,3 +1786,60 @@ a, .link, .text-btn { color: var(--text); }
 /* 左端からスワイプして戻る（src/ui/swipeBack.ts） */
 .app.swiping { position: fixed; inset: 0; margin: 0 auto; overflow: hidden; z-index: 1; background: var(--bg); will-change: transform; box-shadow: -10px 0 30px rgba(0, 0, 0, 0.18); }
 .swipe-shade { position: fixed; inset: 0; z-index: 0; background: #000; opacity: 0.16; pointer-events: none; }
+
+/* =========================================================
+   v12 Motion 2 — 「硬い」動きをやわらかく
+   - iOS の画面遷移に近い曲線（--ios）で、画面全体が横に滑って入れ替わる
+     進む: 新しい画面が右から全面で入り、前の画面は少し左へ下がって薄くなる / 戻る: その逆
+   - シートは同じ曲線でゆっくり上がり、閉じるときも滑らかに下がる
+   - スクロールの端で、iPhone らしく軽く跳ね返る（バウンス）
+   ========================================================= */
+:root { --ios: cubic-bezier(0.32, 0.72, 0, 1); --ios-out: cubic-bezier(0.25, 1, 0.5, 1); }
+html, body { overscroll-behavior-y: auto; }
+
+/* 画面の切り替え（View Transitions） */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.24s; animation-timing-function: ease; }
+html[data-nav='forward']::view-transition-old(root) { animation: vt-push-old 0.46s var(--ios) both; z-index: 1; }
+html[data-nav='forward']::view-transition-new(root) { animation: vt-push-new 0.46s var(--ios) both; z-index: 2; }
+html[data-nav='back']::view-transition-old(root) { animation: vt-pop-old 0.42s var(--ios) both; z-index: 2; }
+html[data-nav='back']::view-transition-new(root) { animation: vt-pop-new 0.42s var(--ios) both; z-index: 1; }
+@keyframes vt-push-old { to { transform: translateX(-26%); opacity: 0.6; } }
+@keyframes vt-push-new { from { transform: translateX(100%); } }
+@keyframes vt-pop-old { to { transform: translateX(100%); } }
+@keyframes vt-pop-new { from { transform: translateX(-26%); opacity: 0.6; } }
+
+/* シート */
+.sheet { animation: slideUp 0.48s var(--ios); }
+.sheet.closing { animation: slideDown 0.3s var(--ios) forwards; }
+.sheet-backdrop { animation: fade 0.4s var(--ios); }
+.sheet-backdrop.closing { animation: fadeOut 0.3s var(--ios) forwards; }
+
+/* 日付を切り替えたときの予定: 選んだ向きから少しだけ滑り込む */
+.day-tl.in-r { animation: dayInR2 0.36s var(--ios); }
+.day-tl.in-l { animation: dayInL2 0.36s var(--ios); }
+@keyframes dayInR2 { from { opacity: 0; transform: translateX(18px); } }
+@keyframes dayInL2 { from { opacity: 0; transform: translateX(-18px); } }
+
+/* 押したときは素早く沈み、離すとゆっくり戻る */
+.trip-card, .focus-card, .focus-main, .focus-todo, .now-card.tap, .card.tap, button.ticket, button.fact, .glance-tile, .glance > *, .res-row, .res-open, button.row, a.row, .ov-day, .chip, .seg button, .btn, .fab, .icon-btn, .tabbar a {
+  transition: transform 0.36s var(--ios-out), background-color 0.24s var(--ios), opacity 0.24s var(--ios), color 0.24s var(--ios);
+}
+.tabbar a svg { transition: transform 0.36s var(--ios-out); }
+.tabbar a.on svg, .tabbar a[aria-current='page'] svg { transform: translateY(-1px) scale(1.06); }
+.toast { animation: toastIn 0.42s var(--ios); }
+.progress > span, .budget-bar > span { transition: width 0.6s var(--ios); }
+html[data-nav='forward']::view-transition-new(root), html[data-nav='back']::view-transition-old(root) { box-shadow: -12px 0 32px rgba(0, 0, 0, 0.14); }
+
+/* 旅行⇄ホームのように片方の画面にしかタブバーがないときは、タブバーも画面と一緒にスライドさせる */
+html[data-nav='forward']::view-transition-new(tabbar):only-child {
+  animation: vt-push-new 0.46s var(--ios) both;
+}
+html[data-nav='back']::view-transition-old(tabbar):only-child {
+  animation: vt-pop-old 0.42s var(--ios) both;
+}
+html[data-nav='forward']::view-transition-old(tabbar):only-child {
+  animation: vt-push-old 0.46s var(--ios) both;
+}
+html[data-nav='back']::view-transition-new(tabbar):only-child {
+  animation: vt-pop-new 0.42s var(--ios) both;
+}
