@@ -42,3 +42,37 @@ describe('カレンダー', () => {
     expect(new Date(g[0] + 'T00:00:00Z').getUTCDay()).toBe(0);
   });
 });
+
+import { retimeAfterReorder } from '../src/lib/datetime';
+describe('retimeAfterReorder', () => {
+  const P = (id: string, s: string, e: string, d: number | null = null) => ({ id, startTime: s, endTime: e, durationMin: d });
+  it('入れ替えた予定に元の時間枠を割り当て、長さは保つ', () => {
+    const a = P('a', '10:00', '11:00');
+    const b = P('b', '11:30', '12:00');
+    const c = P('c', '13:00', '15:00');
+    const r = retimeAfterReorder([a, b, c], [c, a, b]);
+    expect(r).toEqual([
+      { id: 'c', startTime: '10:00', endTime: '12:00' },
+      { id: 'a', startTime: '12:00', endTime: '13:00' },
+      { id: 'b', startTime: '13:00', endTime: '13:30' },
+    ]);
+  });
+  it('隣どうしの入れ替え', () => {
+    const r = retimeAfterReorder([P('a', '09:00', '10:00'), P('b', '10:30', '11:00')], [P('b', '10:30', '11:00'), P('a', '09:00', '10:00')]);
+    expect(r).toEqual([
+      { id: 'b', startTime: '09:00', endTime: '09:30' },
+      { id: 'a', startTime: '10:30', endTime: '11:30' },
+    ]);
+  });
+  it('時刻のない予定は変えず、終了のない予定は開始だけ変える', () => {
+    const r = retimeAfterReorder([P('a', '08:00', ''), P('x', '', ''), P('b', '12:00', '', 60)], [P('b', '12:00', '', 60), P('x', '', ''), P('a', '08:00', '')]);
+    expect(r).toEqual([
+      { id: 'b', startTime: '08:00', endTime: '' },
+      { id: 'a', startTime: '12:00', endTime: '' },
+    ]);
+  });
+  it('並びが変わらなければ何も返さない', () => {
+    const list = [P('a', '09:00', '10:00'), P('b', '11:00', '12:00')];
+    expect(retimeAfterReorder(list, list)).toEqual([]);
+  });
+});

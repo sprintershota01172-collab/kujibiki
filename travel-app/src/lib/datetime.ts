@@ -76,3 +76,37 @@ export function deltaLabel(min: number): string {
   const m = a % 60;
   return `${sign}${h ? `${h}時間` : ''}${m ? `${m}分` : ''}`;
 }
+
+type Timed = { id: string; startTime: string; endTime: string; durationMin: number | null };
+export interface Retimed {
+  id: string;
+  startTime: string;
+  endTime: string;
+}
+
+/**
+ * 並べ替えた後の時刻を決める。
+ * 時刻のある予定が使っていた開始時刻（早い順）を、新しい並び順に割り当て直す。
+ * 各予定の長さは保ち、前の予定と重なる場合は前の予定の終わりまで後ろへずらす。
+ * 時刻のない予定はそのまま（並び順だけ変わる）。変わる予定だけを返す。
+ */
+export function retimeAfterReorder(before: Timed[], after: Timed[]): Retimed[] {
+  const slots = before
+    .map((p) => toMinutes(p.startTime))
+    .filter((t): t is number => t !== null)
+    .sort((a, b) => a - b);
+  const out: Retimed[] = [];
+  let i = 0;
+  let prevEnd = -1;
+  for (const p of after) {
+    const s0 = toMinutes(p.startTime);
+    if (s0 === null) continue;
+    const dur = spanMinutes(p.startTime, p.endTime) ?? p.durationMin ?? null;
+    const start = Math.min(23 * 60 + 59, Math.max(slots[i++] ?? s0, prevEnd));
+    const startTime = fromMinutes(start);
+    const endTime = dur !== null && p.endTime ? fromMinutes(start + dur) : p.endTime;
+    prevEnd = dur !== null ? start + dur : start;
+    if (startTime !== p.startTime || endTime !== p.endTime) out.push({ id: p.id, startTime, endTime });
+  }
+  return out;
+}

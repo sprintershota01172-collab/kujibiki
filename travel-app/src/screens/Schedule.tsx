@@ -3,7 +3,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { diffDays, eachDate, fmtDate, fmtDateShort, fmtDuration, toMinutes } from '../lib/dates';
+import { diffDays, eachDate, fmtDate, fmtDateShort, fmtDuration, fromMinutes, toMinutes } from '../lib/dates';
 import { getKV } from '../lib/db';
 import { directionsUrl, fmtKm, isLatLng, MODE_LABEL, type MapApp } from '../lib/geo';
 import { fmtMoney, PLAN_LABEL } from '../lib/labels';
@@ -20,6 +20,7 @@ import { Icon, type IconName } from '../ui/Icon';
 import { navigate, useRoute } from '../ui/router';
 import { errorText, useToast } from '../ui/toast';
 import { useDaySwipe } from '../ui/daySwipe';
+import { retimeAfterReorder, spanMinutes } from '../lib/datetime';
 import { PlanForm } from './PlanForm';
 import { ScheduleViewSwitch, SyncBadge, useTripCtx } from './TripShell';
 
@@ -37,19 +38,93 @@ const dragStop = () => {
   lastDragAt = Date.now();
 };
 
-function PlanCard({ plan, warnings, onOpen, readOnly, pos }: { plan: Plan; warnings: ScheduleWarning[]; onOpen: () => void; readOnly: boolean; pos: RowPos }) {
+/** 予定の下端を上下にドラッグして長さ（終了時刻）を変える。15分刻み */
+const STEP_PX = 14;
+function StretchGrip({ plan, onLive, onDone }: { plan: Plan; onLive: (v: { dy: number; end: string; dur: number } | null) => void; onDone: (end: string, dur: number) => void }) {
+  const g = useRef<{ y: number; base: number; start: number; last: number } | null>(null);
+  const calc = (dy: number) => {
+    const s = g.current!;
+    const dur = Math.max(15, Math.min(24 * 60 - 15, s.base + Math.round(dy / STEP_PX) * 15));
+    return { dur, end: fromMinutes(s.start + dur) };
+  };
+  return (
+    <div
+      className="it-stretch"
+      data-no-swipe
+      role="slider"
+      aria-label={`${plan.title}の終了時刻`}
+      aria-valuetext={plan.endTime || '未設定'}
+      tabIndex={-1}
+      onTouchStart={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const start = toMinutes(plan.startTime)!;
+        const base = spanMinutes(plan.startTime, plan.endTime) ?? plan.durationMin ?? 60;
+        g.current = { y: e.clientY, base, start, last: base };
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        onLive({ dy: 0, ...calc(0) });
+      }}
+      onPointerMove={(e) => {
+        if (!g.current) return;
+        const dy = e.clientY - g.current.y;
+        const v = calc(dy);
+        if (v.dur !== g.current.last) {
+          g.current.last = v.dur;
+          navigator.vibrate?.(4);
+        }
+        onLive({ dy: Math.max(-24, Math.min(160, dy)), ...v });
+      }}
+      onPointerUp={(e) => {
+        if (!g.current) return;
+        const v = calc(e.clientY - g.current.y);
+        g.current = null;
+        onLive(null);
+        onDone(v.end, v.dur);
+      }}
+      onPointerCancel={() => {
+        g.current = null;
+        onLive(null);
+      }}
+    >
+      <i />
+    </div>
+  );
+}
+
+function PlanCard({ plan, warnings, onOpen, readOnly, pos, routeUrl }: { plan: Plan; warnings: ScheduleWarning[]; onOpen: () => void; readOnly: boolean; pos: RowPos; routeUrl: string | null }) {
+  const toast = useToast();
+  const [live, setLive] = useState<{ dy: number; end: string; dur: number } | null>(null);
+  const canStretch = !readOnly && toMinutes(plan.startTime) !== null;
+  const stretchDone = async (end: string, dur: number) => {
+    if (end === plan.endTime) return;
+    const before = { endTime: plan.endTime, durationMin: plan.durationMin };
+    try {
+      await updateRecord('plans', plan.id, { endTime: end, durationMin: dur });
+      toast.show(`${plan.startTime}〜${end}（${fmtDuration(dur)}）にしました`, { action: { label: '元に戻す', run: () => void updateRecord('plans', plan.id, before) } });
+    } catch (err) {
+      toast.show(errorText(err), { kind: 'error' });
+    }
+  };
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: plan.id, disabled: readOnly });
   const L = PLAN_LABEL[plan.type];
   const kind = nodeKind('plan', plan.type);
   const style = { transform: CSS.Transform.toString(transform), transition };
   return (
-    <div ref={setNodeRef} style={style} className={`it-row ${kind}${pos.first ? ' first' : ''}${pos.last ? ' last' : ''}${isDragging ? ' dragging' : ''}${plan.visited ? ' visited' : ''}${plan.needsBooking ? (plan.booked ? ' bk-done' : ' bk-need') : ''}`}>
-      <div className="it-line plan-card" {...(readOnly ? {} : listeners)} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={setNodeRef} style={style} className={`it-row ${kind}${pos.first ? ' first' : ''}${pos.last ? ' last' : ''}${isDragging ? ' dragging' : ''}${live ? ' stretching' : ''}${plan.visited ? ' visited' : ''}${plan.needsBooking ? (plan.booked ? ' bk-done' : ' bk-need') : ''}`}>
+      <div className="it-line plan-card" {...(readOnly ? {} : listeners)} onContextMenu={(e) => e.preventDefault()} style={live ? { paddingBottom: Math.max(0, live.dy) } : undefined}>
         <button className="it-main" onClick={() => { if (Date.now() - lastDragAt > 400) onOpen(); }} aria-label={`${plan.title}を開く`}>
           <span className="it-time">
             {plan.startTime ? <b>{plan.startTime}</b> : <b className="faint">--:--</b>}
-            {plan.endTime && <small>{plan.startTime && plan.endTime < plan.startTime ? `翌${plan.endTime}` : plan.endTime}</small>}
-            {!plan.endTime && plan.durationMin ? <small>{fmtDuration(plan.durationMin)}</small> : null}
+            {live ? (
+              <small className="live-end">{live.end}</small>
+            ) : (
+              <>
+                {plan.endTime && <small>{plan.startTime && plan.endTime < plan.startTime ? `翌${plan.endTime}` : plan.endTime}</small>}
+                {!plan.endTime && plan.durationMin ? <small>{fmtDuration(plan.durationMin)}</small> : null}
+              </>
+            )}
           </span>
           <span className="it-rail" aria-hidden="true">
             <span className="it-node">
@@ -71,6 +146,14 @@ function PlanCard({ plan, warnings, onOpen, readOnly, pos }: { plan: Plan; warni
             </span>
           </span>
         </button>
+        {routeUrl && (
+          <a className="it-go" href={routeUrl} target="_blank" rel="noopener noreferrer" aria-label={`${plan.title}への経路`} onTouchStart={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+            <Icon name="nav" />
+            <span>経路</span>
+          </a>
+        )}
+        {live && <span className="stretch-bubble" aria-live="polite">〜{live.end} · {fmtDuration(live.dur)}</span>}
+        {canStretch && <StretchGrip plan={plan} onLive={setLive} onDone={(e, d) => void stretchDone(e, d)} />}
         {!readOnly && (
           <button className="handle" aria-label={`${plan.title}を並べ替え`} {...attributes}>
             <Icon name="grip" stroke={2.5} />
@@ -224,8 +307,23 @@ export default function Schedule() {
     const from = dayPlans.findIndex((p) => p.id === e.active.id);
     const to = dayPlans.findIndex((p) => p.id === e.over!.id);
     const next = arrayMove(dayPlans, from, to);
+    // 並べ替えたら時刻も入れ替える（長さは保ち、重なれば後ろへずらす）
+    const times = new Map(retimeAfterReorder(dayPlans, next).map((r) => [r.id, r]));
+    const prev = dayPlans.map((p) => ({ id: p.id, order: p.order, startTime: p.startTime, endTime: p.endTime }));
     try {
-      await Promise.all(next.map((p, i) => (p.order !== (i + 1) * 1000 ? updateRecord('plans', p.id, { order: (i + 1) * 1000 }) : null)));
+      await Promise.all(
+        next.map((p, i) => {
+          const t = times.get(p.id);
+          const patch: Partial<Plan> = {};
+          if (p.order !== (i + 1) * 1000) patch.order = (i + 1) * 1000;
+          if (t) Object.assign(patch, { startTime: t.startTime, endTime: t.endTime });
+          return Object.keys(patch).length ? updateRecord('plans', p.id, patch) : null;
+        }),
+      );
+      if (times.size)
+        toast.show(`時刻も入れ替えました（${times.size}件）`, {
+          action: { label: '元に戻す', run: () => void Promise.all(prev.map((x) => updateRecord('plans', x.id, { order: x.order, startTime: x.startTime, endTime: x.endTime }))) },
+        });
     } catch (err) {
       toast.show(errorText(err), { kind: 'error' });
     }
@@ -372,7 +470,7 @@ export default function Schedule() {
                     return (
                       <div key={p.id}>
                         {seg && entries[k - 1]?.type === 'plan' && <SegmentLine seg={seg} plans={dayPlans} mapApp={mapApp} />}
-                        <PlanCard plan={p} warnings={warnings.filter((w) => w.planId === p.id)} onOpen={() => setEditing(p)} readOnly={readOnly} pos={pos(k)} />
+                        <PlanCard plan={p} warnings={warnings.filter((w) => w.planId === p.id)} onOpen={() => setEditing(p)} readOnly={readOnly} pos={pos(k)} routeUrl={p.address || isLatLng(p.lat, p.lng) ? directionsUrl(p, trip.moveMode, mapApp) : null} />
                       </div>
                     );
                   })}

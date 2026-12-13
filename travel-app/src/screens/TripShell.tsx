@@ -72,7 +72,7 @@ export const MORE: { key: string; label: string; icon: IconName; desc: string }[
   { key: 'docs', label: '書類', icon: 'folder', desc: 'パスポート・eチケット・保険' },
   { key: 'journal', label: '旅の記録', icon: 'book', desc: '写真・感想・評価' },
   { key: 'ai', label: 'アシスタント', icon: 'sparkle', desc: '予定・予約の質問、日程の提案' },
-  { key: 'share', label: '共有・メンバー', icon: 'users', desc: '招待・同期・書き出し' },
+  { key: 'share', label: 'パートナー共有', icon: 'users', desc: 'リンクで送り合う・書き出し' },
   { key: 'notify', label: '通知', icon: 'bell', desc: 'リマインダー・カレンダー連携' },
 ];
 

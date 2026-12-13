@@ -2012,3 +2012,29 @@ html.dnd-active { cursor: grabbing; }
 .itin .it-line { -webkit-tap-highlight-color: transparent; }
 .it-row.dragging .it-main, .it-row.dragging .it-main:active { opacity: 1; }
 .it-row.dragging .it-line { transform: scale(1.02); transition: transform 0.2s var(--ios-out), box-shadow 0.2s; }
+
+/* ==========================================================================
+   旅程: ワンタップ経路・下端ドラッグで長さを変える
+   ========================================================================== */
+.it-line { position: relative; }
+.it-go { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 9px 0 7px; margin-left: 4px; border-radius: 13px; background: var(--text); color: var(--bg); font-size: 10.5px; font-weight: 700; white-space: nowrap; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform 0.3s var(--ios-out), opacity 0.2s; }
+.it-go svg { width: 12px; height: 12px; }
+.it-go:active { transform: scale(0.92); opacity: 0.8; }
+.it-row.visited .it-go { background: var(--fill); color: var(--text2); }
+.it-stretch { position: absolute; left: calc(50% + 14px); width: 64px; transform: translateX(-50%); bottom: -8px; height: 18px; z-index: 3; touch-action: none; cursor: ns-resize; display: grid; place-items: center; }
+.it-stretch i { width: 26px; height: 4px; border-radius: 2px; background: var(--line-strong); transition: width 0.25s var(--ios-out), background 0.2s; }
+.it-stretch:hover i, .it-row.stretching .it-stretch i { width: 40px; background: var(--text2); }
+.it-row.stretching > .it-line { background: var(--fill2); box-shadow: inset 0 0 0 1px var(--line-strong); transition: padding 0.08s linear; }
+.it-time .live-end { color: var(--text); font-weight: 700; }
+.stretch-bubble { position: absolute; right: 44px; bottom: 6px; z-index: 4; padding: 3px 8px; border-radius: 10px; background: var(--text); color: var(--bg); font-size: 10.5px; font-weight: 700; pointer-events: none; font-variant-numeric: tabular-nums; }
+
+/* パートナー共有・受け取り */
+.partner-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.partner-actions .btn { min-height: 40px; }
+.receive-card { margin: 6px 0 12px; }
+.receive-card .eyebrow { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; color: var(--text2); }
+.receive-card .eyebrow svg { width: 14px; height: 14px; flex: none; }
+.receive-card h2 { margin: 6px 0 2px; font-size: 17px; font-weight: 800; }
+.receive-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 10px; }
+.receive-stats span { display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: var(--r-md); background: var(--fill2); font-size: 9.5px; color: var(--text2); }
+.receive-stats b { font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
