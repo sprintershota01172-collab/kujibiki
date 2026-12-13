@@ -546,7 +546,7 @@ export default function Bookings() {
                 <b className="nm">{p.title}</b>
                 <span className="dt">{p.date ? fmtDateShort(p.date) : '日付未定'}{p.startTime ? ` ${p.startTime}` : ''}{p.partySize ? ` · ${p.partySize}名` : ''}{p.bookingRef ? ` · ${p.bookingRef}` : ''}</span>
               </span>
-              {p.booked ? <span className="badge ok">予約済み</span> : <span className="badge warn">未予約</span>}
+              {p.booked ? <span className="badge bk-done">予約済み</span> : <span className="badge bk-need">未予約</span>}
             </button>
           ))}
           {!open.res && reservations.length > resCap && (

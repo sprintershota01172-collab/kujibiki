@@ -8,13 +8,15 @@ import { DOC_LABEL, fmtMoney } from '../lib/labels';
 import { flightTiming, hotelForNight, mergedTimeline, type TimelineItem } from '../lib/schedule';
 import { destTitle, nodeKind, tripPhase } from '../lib/tripStatus';
 import { getWeather, weatherLabel } from '../lib/weather';
+import { useDaySwipe } from '../ui/daySwipe';
 import { useAsync, useFitStep, useNow, useOnline, useTripRows } from '../ui/hooks';
 import { Icon } from '../ui/Icon';
 import { NavBar } from '../ui/kit';
 import { navigate, useRoute } from '../ui/router';
 import { flightLabel, FlightLine, mdw, StayLine, tripDatesLine, useTripPhoto } from '../ui/visual';
 import { Sheet } from '../ui/Sheet';
-import { openTripEdit, SyncBadge, useTripCtx } from './TripShell';
+import { MORE, openTripEdit, SyncBadge, useTripCtx } from './TripShell';
+import { Glyph } from '../ui/kit';
 
 function itemEnd(it: TimelineItem): number | null {
   const t = toMinutes(it.time);
@@ -33,7 +35,7 @@ function TimelineRow({ it, nowMin, isToday }: { it: TimelineItem; nowMin: number
   const now = isToday && t !== null && t <= nowMin && end !== null && end >= nowMin;
   return (
     <button
-      className={`tl-item${past ? ' past' : ''}${now ? ' now' : ''}`}
+      className={`tl-item${past ? ' past' : ''}${now ? ' now' : ''}${p?.needsBooking ? (p.booked ? ' bk-done' : ' bk-need') : ''}`}
       onClick={() => navigate(p ? `/t/${trip.id}/schedule?date=${p.date}&open=${p.id}` : `/t/${trip.id}/bookings`)}
     >
       <div className="t">
@@ -47,7 +49,7 @@ function TimelineRow({ it, nowMin, isToday }: { it: TimelineItem; nowMin: number
         <b>
           <span className="ellipsis">{it.title}</span>
           {now && <span className="badge accent">いま</span>}
-          {p?.needsBooking && !p.booked && <span className="badge danger">要予約</span>}
+          {p?.needsBooking && (p.booked ? <span className="badge bk-done">予約済</span> : <span className="badge bk-need">要予約</span>)}
         </b>
         {it.sub && <div className="caption ellipsis">{it.sub.split(',')[0]}</div>}
       </div>
@@ -196,6 +198,15 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   const tight = step >= 7;
   const restAfter = Math.max(0, dayList.length - rows);
   const stripRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const dayIdx = days.indexOf(day);
+  useDaySwipe(panelRef, {
+    target: '.day-tl',
+    canPrev: dayIdx > 0,
+    canNext: dayIdx >= 0 && dayIdx < days.length - 1,
+    onPrev: () => pickDay(days[dayIdx - 1]),
+    onNext: () => pickDay(days[dayIdx + 1]),
+  });
   const firstScroll = useRef(true);
   useEffect(() => {
     const strip = stripRef.current;
@@ -368,7 +379,7 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
             })}
           </div>
 
-          <section className="day-panel" aria-label={`${fmtDate(day)}の予定`}>
+          <section className="day-panel" ref={panelRef} aria-label={`${fmtDate(day)}の予定`}>
             <div className="panel-head">
               <span>
                 {fmtDateShort(day)} · 予定 {dayCount}
@@ -436,6 +447,24 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
         </button>
       </div>
       {showChips && pinnedChips}
+
+      {/* その他の機能を、メニューを開かなくても見える場所に並べる */}
+      <nav className="tool-strip" aria-label="旅の道具">
+        {MORE.map((m) => {
+          const n = m.key === 'spots' ? toBook.length : m.key === 'packing' ? packLeft + tasksLeft.length : 0;
+          return (
+            <button key={m.key} className="tool" onClick={() => navigate(`/t/${trip.id}/${m.key}`)}>
+              <Glyph icon={m.icon} size="lg" />
+              <span className="tool-l">{m.label}</span>
+              {n > 0 && <span className={`tool-n${m.key === 'spots' ? ' need' : ''}`}>{n}</span>}
+            </button>
+          );
+        })}
+        <button className="tool" onClick={onMore} aria-label="すべての機能">
+          <Glyph icon="grid" size="lg" />
+          <span className="tool-l">すべて</span>
+        </button>
+      </nav>
 
       {todoOpen && (
         <Sheet title="やること" onClose={() => setTodoOpen(false)}>

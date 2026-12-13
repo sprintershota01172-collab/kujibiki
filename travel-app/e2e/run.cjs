@@ -564,7 +564,7 @@ function check(name, ok, detail = '') {
       check('新しい旅行: 日程・タイムゾーン・現地通貨', t2 && t2.startDate === d1 && t2.endDate === d2 && t2.timezone === 'Asia/Seoul' && t2.localCurrency === 'KRW', t2 ? `${t2.startDate} ${t2.endDate} ${t2.timezone} ${t2.localCurrency}` : '');
       check('新しい旅行: ホテル（現地払い・要確認）・予定（要予約）・やること・支出', h2 && h2.payment === 'onsite' && h2.src.unverified.includes('checkOutTime') && db2.plans.some((p) => p.type === 'restaurant' && p.needsBooking && !p.booked && p.partySize === 2) && db2.tasks.length === 1 && db2.expenses.some((e) => e.currency === 'KRW' && e.amount === 450000));
       await page.goto(`${base}#/t/${newId}/spots`);
-      check('観光・グルメ: 未予約を表示', await page.getByText('まだ予約していない場所が1件').first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false));
+      check('行きたい場所: 未予約の店を「要予約」（オレンジ）で表示', await page.locator('.wish-list .badge.bk-need').first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false));
       await shot('21-spots');
       await page.unroute('https://api.anthropic.com/**');
       await page.evaluate(() => new Promise((res) => {
@@ -623,6 +623,15 @@ function check(name, ok, detail = '') {
       check('スワイプで戻る: 短く動かしただけでは戻らない', sp.url().endsWith(`/t/${tid}/schedule`), sp.url());
       await edgeSwipe(scdp, sp, 160, 260);
       check('スワイプで戻る: 画面の途中から始めた横スワイプでは戻らない', sp.url().endsWith(`/t/${tid}/schedule`), sp.url());
+      const selDay = () => sp.evaluate(() => [...document.querySelectorAll('.day-strip button')].findIndex((b) => b.classList.contains('on')));
+      await edgeSwipe(scdp, sp, 330, -250);
+      check('横スワイプで日程移動: 左へスワイプで次の日', (await selDay()) === 1 && sp.url().includes('/schedule'), String(await selDay()));
+      await edgeSwipe(scdp, sp, 330, -250);
+      check('横スワイプで日程移動: 続けてもう一日先へ', (await selDay()) === 2);
+      await edgeSwipe(scdp, sp, 100, 250);
+      check('横スワイプで日程移動: 右へスワイプで前の日', (await selDay()) === 1);
+      await edgeSwipe(scdp, sp, 100, 250);
+      check('横スワイプで日程移動: 1日目より前へは行かない', (await selDay()) === 0 && !(await sp.evaluate(() => document.querySelector('.itin-day')?.style.transform)));
       await edgeSwipe(scdp, sp, 8, 260);
       check('スワイプで戻る: 左端から右へスワイプで「概要」に戻る', sp.url().endsWith(`#/t/${tid}`), sp.url());
       check('スワイプで戻る: 戻った後に画面のずれ・固定が残らない', await sp.evaluate(() => !document.querySelector('.app.swiping, .swipe-shade') && getComputedStyle(document.querySelector('.app')).transform === 'none'));
@@ -630,6 +639,38 @@ function check(name, ok, detail = '') {
       check('スワイプで戻る: 概要からホームへ戻る', /#\/?$/.test(sp.url()) && (await sp.locator('.page-title h1').isVisible()), sp.url());
       await edgeSwipe(scdp, sp, 8, 300);
       check('スワイプで戻る: ホームでは何も起きない', /#\/?$/.test(sp.url()) && !(await sp.locator('.app.swiping').count()));
+
+      // 旅程の予約状態の色（要予約＝オレンジ、予約済み＝緑）
+      await sp.goto(`${base}#/t/${tid}/schedule`);
+      await sp.locator('.day-strip button').nth(1).click();
+      await sp.waitForTimeout(500);
+      const needBg = await sp.evaluate(() => { const n = document.querySelector('.it-row.bk-need .it-node'); return n ? getComputedStyle(n).backgroundColor : ''; });
+      check('旅程: 事前予約が必要な予定はオレンジ', needBg === 'rgb(232, 113, 10)', needBg);
+      await sp.locator('.day-strip button').nth(0).click();
+      await sp.waitForTimeout(500);
+      const doneBg = await sp.evaluate(() => { const n = document.querySelector('.it-row.bk-done .it-node'); return n ? getComputedStyle(n).backgroundColor : ''; });
+      check('旅程: 予約済みの予定は緑', doneBg === 'rgb(31, 157, 85)', doneBg);
+
+      // 概要の「旅の道具」から行きたい場所へ
+      await sp.goto(`${base}#/t/${tid}`);
+      await sp.locator('.tool-strip .tool').first().waitFor();
+      check('概要: その他の機能を横一列で表示', (await sp.locator('.tool-strip .tool').count()) >= 9);
+      await sp.locator('.tool-strip .tool', { hasText: '行きたい場所' }).click();
+      await sp.locator('.wish-add input').waitFor({ timeout: 5000 });
+      check('行きたい場所: 概要から開ける', sp.url().endsWith(`/t/${tid}/spots`), sp.url());
+      const before = await sp.locator('.wish-list .row').count();
+      await sp.locator('.wish-types button', { hasText: 'グルメ' }).click();
+      await sp.locator('.wish-add input').fill('テスト食堂');
+      await sp.locator('.wish-add button[type=submit]').click();
+      await sp.locator('.wish-main', { hasText: 'テスト食堂' }).waitFor({ timeout: 5000 });
+      const wish = await sp.evaluate(() => new Promise((res) => { const r = indexedDB.open('tabiori'); r.onsuccess = () => { const q = r.result.transaction('plans').objectStore('plans').getAll(); q.onsuccess = () => res(q.result.find((p) => p.title === 'テスト食堂' && !p.deleted)); }; }));
+      check('行きたい場所: 追加すると日付未定のグルメとして保存', !!wish && wish.date === '' && wish.type === 'restaurant' && (await sp.locator('.wish-list .row').count()) === before + 1, JSON.stringify(wish && { date: wish.date, type: wish.type }));
+      await sp.locator('.row.wish', { hasText: 'テスト食堂' }).locator('.wish-check').click();
+      await sp.waitForTimeout(400);
+      check('行きたい場所: 丸をタップで「行った」になる', await sp.locator('.row.wish.done', { hasText: 'テスト食堂' }).count() === 1);
+      await sp.goto(`${base}#/t/${tid}/schedule`);
+      await sp.waitForTimeout(500);
+      check('旅程: 日付未定の行きたい場所は警告ではなくリンクで表示', (await sp.locator('.wish-link').count()) === 1 && (await sp.locator('.banner.warn').count()) === 0);
       await sctx.close();
     }
 
