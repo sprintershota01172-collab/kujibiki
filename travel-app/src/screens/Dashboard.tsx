@@ -1,11 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { summarize } from '../lib/budget';
-import { addDays, deviceTimeZone, fmtDate, fmtDateShort, fmtDuration, nowLabel, toMinutes, tzDiffHours } from '../lib/dates';
+import { addDays, deviceTimeZone, fmtDate, fmtDateShort, nowLabel, toMinutes, tzDiffHours } from '../lib/dates';
 import { db, getKV } from '../lib/db';
 import { directionsUrl, isLatLng, type MapApp } from '../lib/geo';
-import { DOC_LABEL, fmtMoney } from '../lib/labels';
-import { flightTiming, mergedTimeline, type TimelineItem } from '../lib/schedule';
+import { DOC_LABEL } from '../lib/labels';
+import { mergedTimeline, type TimelineItem } from '../lib/schedule';
 import { destTitle, nodeKind, tripPhase } from '../lib/tripStatus';
 import { getWeather, weatherLabel } from '../lib/weather';
 import { useDaySwipe } from '../ui/daySwipe';
@@ -65,7 +64,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   const plans = useTripRows('plans', trip.id) ?? [];
   const flights = useTripRows('flights', trip.id) ?? [];
   const hotels = useTripRows('hotels', trip.id) ?? [];
-  const expenses = useTripRows('expenses', trip.id) ?? [];
   const packing = (useTripRows('packing', trip.id) ?? []).filter((i) => i.list !== 'souvenir');
   const tasks = useTripRows('tasks', trip.id) ?? [];
   const docs = useTripRows('docs', trip.id) ?? [];
@@ -94,8 +92,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   const focus = current ?? nextItem;
   const focusUrl = focus?.plan && (focus.plan.address || isLatLng(focus.plan.lat, focus.plan.lng)) ? directionsUrl(focus.plan, trip.moveMode, mapApp) : null;
 
-  const s = summarize(expenses, trip.budget);
-  const spent = s.confirmed + s.planned;
   const current_wx = wx.data?.data.current;
   const todayWx = wx.data?.data.days.find((d) => d.date === localToday);
   const tripWx = wx.data?.data.days.filter((d) => d.date >= trip.startDate && d.date <= trip.endDate) ?? [];
@@ -127,27 +123,11 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   const title = destTitle(trip);
   const statusLabel =
     phase.phase === 'ongoing' ? `旅行中 ${phase.dayIndex}/${phase.days}日目` : phase.phase === 'upcoming' ? (phase.daysUntil === 0 ? '今日出発' : phase.daysUntil === 1 ? '明日出発' : `あと ${phase.daysUntil} 日`) : phase.phase === 'past' ? '終了' : '日程未定';
-  const flightsSorted = [...flights].sort((a, b) => (flightTiming(a).depUtc ?? 0) - (flightTiming(b).depUtc ?? 0));
 
   const todoRows = [
     ...todo,
     ...(packLeft > 0 && phase.phase !== 'past' ? [{ text: `持ち物の準備（残り${packLeft}件）`, go: `/t/${trip.id}/packing`, tone: undefined }] : []),
   ];
-  // 出発前の結論: 最初のフライト（なければ初日の最初の予定）
-  const firstUp: { title: string; when: string; go: string } | null = (() => {
-    const f = flightsSorted[0];
-    if (f) {
-      const m = mdw(f.depDate);
-      return {
-        title: `${[f.airline, f.flightNo].filter(Boolean).join(' ') || 'フライト'}  ${f.fromCode || f.fromName || ''} → ${f.toCode || f.toName || ''}`.trim(),
-        when: `${m ? `${m.md}(${m.wd})` : ''} ${f.depTime || ''}`.trim(),
-        go: `/t/${trip.id}/bookings`,
-      };
-    }
-    const it = timeline[0];
-    if (it) return { title: it.title, when: `${fmtDateShort(trip.startDate)} ${it.time || ''}`.trim(), go: `/t/${trip.id}/schedule?date=${trip.startDate}` };
-    return null;
-  })();
   // ---- 日付の帯（天気つき）と、選んだ日の予定。タブをやめて「一日」を主役にする ----
   const days: string[] = [];
   if (trip.startDate && trip.endDate) for (let d = trip.startDate; d <= trip.endDate && days.length < 62; d = addDays(d, 1)) days.push(d);
@@ -310,49 +290,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
           </div>
           {pinned.length > 0 && pinnedChips}
         </section>
-
-          <aside className="ov-side" aria-label="予定・お金・予約">
-            {focus ? (
-              <div className="side-tile">
-                <span className="st-k">{current ? 'いま' : '次の予定'}</span>
-                <span className="st-v">{focus.time || '—'}{!current && toMinutes(focus.time) !== null ? ` あと${fmtDuration(toMinutes(focus.time)! - nowMin)}` : ''}</span>
-                <span className="st-s clamp2">{focus.title}</span>
-              </div>
-            ) : phase.phase === 'past' ? (
-              <button className="side-tile" onClick={() => navigate(`/t/${trip.id}/journal`)}>
-                <span className="st-k">旅の記録</span>
-                <span className="st-s clamp2">写真・感想・費用をまとめる</span>
-              </button>
-            ) : (
-              <button className="side-tile" onClick={() => firstUp && navigate(firstUp.go)} disabled={!firstUp}>
-                <span className="st-k">最初の予定</span>
-                <span className="st-v">{firstUp?.when || '—'}</span>
-                <span className="st-s clamp2">{firstUp?.title || '未登録'}</span>
-              </button>
-            )}
-            <button className={`side-tile${trip.budget > 0 && s.remaining < 0 ? ' danger' : ''}`} onClick={() => navigate(`/t/${trip.id}/budget`)}>
-              <span className="st-k">{trip.budget > 0 ? '残りの金額' : '支出'}</span>
-              <span className="st-v">{fmtMoney(trip.budget > 0 ? s.remaining : spent, trip.homeCurrency)}</span>
-              {trip.budget > 0 ? (
-                <>
-                  <span className="st-bar"><i style={{ width: `${Math.min(100, (spent / trip.budget) * 100)}%` }} /></span>
-                  <span className="st-s">{Math.round((spent / trip.budget) * 100)}% 使用</span>
-                </>
-              ) : (
-                <span className="st-s">予算未設定</span>
-              )}
-            </button>
-            <button className="side-tile" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
-              <span className="st-k"><Icon name="ticket" /> 予約</span>
-              <span className="st-v">フライト {flights.length} · 宿 {hotels.length}</span>
-              <span className={`st-s${toBook.length ? ' need' : ''}`}>{toBook.length ? `未予約 ${toBook.length}件` : '予約もれなし'}</span>
-            </button>
-            <button className="side-tile" onClick={() => navigate(`/t/${trip.id}/budget`)}>
-              <span className="st-k"><Icon name="wallet" /> お金</span>
-              <span className="st-v">支出 {fmtMoney(spent, trip.homeCurrency)}</span>
-              <span className={`st-s${s.unpaid > 0 ? ' need' : ''}`}>未払い {fmtMoney(s.unpaid, trip.homeCurrency)}</span>
-            </button>
-          </aside>
         </div>
       ) : (
         <div className="frame-main ov-split">
@@ -364,55 +301,12 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
             </button>
           )}
         </section>
-
-          <aside className="ov-side" aria-label="予定・お金・予約">
-            {focus ? (
-              <div className="side-tile">
-                <span className="st-k">{current ? 'いま' : '次の予定'}</span>
-                <span className="st-v">{focus.time || '—'}{!current && toMinutes(focus.time) !== null ? ` あと${fmtDuration(toMinutes(focus.time)! - nowMin)}` : ''}</span>
-                <span className="st-s clamp2">{focus.title}</span>
-              </div>
-            ) : phase.phase === 'past' ? (
-              <button className="side-tile" onClick={() => navigate(`/t/${trip.id}/journal`)}>
-                <span className="st-k">旅の記録</span>
-                <span className="st-s clamp2">写真・感想・費用をまとめる</span>
-              </button>
-            ) : (
-              <button className="side-tile" onClick={() => firstUp && navigate(firstUp.go)} disabled={!firstUp}>
-                <span className="st-k">最初の予定</span>
-                <span className="st-v">{firstUp?.when || '—'}</span>
-                <span className="st-s clamp2">{firstUp?.title || '未登録'}</span>
-              </button>
-            )}
-            <button className={`side-tile${trip.budget > 0 && s.remaining < 0 ? ' danger' : ''}`} onClick={() => navigate(`/t/${trip.id}/budget`)}>
-              <span className="st-k">{trip.budget > 0 ? '残りの金額' : '支出'}</span>
-              <span className="st-v">{fmtMoney(trip.budget > 0 ? s.remaining : spent, trip.homeCurrency)}</span>
-              {trip.budget > 0 ? (
-                <>
-                  <span className="st-bar"><i style={{ width: `${Math.min(100, (spent / trip.budget) * 100)}%` }} /></span>
-                  <span className="st-s">{Math.round((spent / trip.budget) * 100)}% 使用</span>
-                </>
-              ) : (
-                <span className="st-s">予算未設定</span>
-              )}
-            </button>
-            <button className="side-tile" onClick={() => navigate(`/t/${trip.id}/bookings`)}>
-              <span className="st-k"><Icon name="ticket" /> 予約</span>
-              <span className="st-v">フライト {flights.length} · ホテル {hotels.length}</span>
-              <span className={`st-s${toBook.length ? ' need' : ''}`}>{toBook.length ? `未予約 ${toBook.length}件` : '予約もれなし'}</span>
-            </button>
-            <button className="side-tile" onClick={() => navigate(`/t/${trip.id}/budget`)}>
-              <span className="st-k"><Icon name="wallet" /> お金</span>
-              <span className="st-v">支出 {fmtMoney(spent, trip.homeCurrency)}</span>
-              <span className={`st-s${s.unpaid > 0 ? ' need' : ''}`}>未払い {fmtMoney(s.unpaid, trip.homeCurrency)}</span>
-            </button>
-          </aside>
         </div>
       )}
 
       {/* その他の機能を、メニューを開かなくても見える場所に並べる */}
       <nav className="tool-strip" aria-label="旅の道具">
-        {MORE.filter((m) => m.key !== 'bookings' && m.key !== 'budget').map((m) => {
+        {MORE.map((m) => {
           const n = m.key === 'spots' ? toBook.length : m.key === 'packing' ? packLeft + tasksLeft.length : 0;
           return (
             <button key={m.key} className="tool" onClick={() => navigate(`/t/${trip.id}/${m.key}`)}>
