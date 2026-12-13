@@ -199,8 +199,9 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
         right={
           <>
             <SyncBadge />
-            <button className="icon-btn" aria-label="メニュー" onClick={onMore}>
+            <button className="icon-btn" aria-label={conflicts > 0 ? `メニュー（確認が必要な変更 ${conflicts}件）` : 'メニュー'} onClick={onMore} style={{ position: 'relative' }}>
               <Icon name="more" stroke={2.25} />
+              {conflicts > 0 && <span className="tab-dot">{conflicts}</span>}
             </button>
           </>
         }
