@@ -282,20 +282,13 @@ export default function Packing() {
   return (
     <div className="screen framed packing">
       <TripHeader title="持ち物・準備" right={<SyncBadge />} />
-      <section className="frame-top" aria-label="準備の状況">
-        <div className="ft-row">
-          <b className="ft-k">準備完了 {pct}%</b>
-          <div className="bar ok" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
-        </div>
-        <div className="ft-row">
-          <span className="grow ellipsis">
-            {phase.phase === 'upcoming' ? `出発まであと${phase.daysUntil}日 · ` : ''}持ち物 残り{items.length - done}件 · やること 残り{tasksLeft}件
-          </span>
-        </div>
-        <div className="ft-row">
-          <span className="grow ellipsis">お土産 {souvenirs.length}件{souvenirs.length ? `（用意済み ${souvenirs.filter((i) => i.checked).length}）` : ''}</span>
-        </div>
-      </section>
+      <div className="frame-top info-line" aria-label="準備の状況">
+        <span className="info-chip strong">準備完了 {pct}%</span>
+        {phase.phase === 'upcoming' && <span className="info-chip">出発まであと{phase.daysUntil}日</span>}
+        <span className="info-chip">持ち物 残り{items.length - done}件</span>
+        <span className={`info-chip${tasksLeft > 0 ? ' need' : ''}`}>やること 残り{tasksLeft}件</span>
+        <span className="info-chip">お土産 {souvenirs.length}件</span>
+      </div>
       <div className="frame-ctl">
         <Segmented value={tab} onChange={setTab} options={[{ value: 'items', label: `持ち物 ${items.length ? `${done}/${items.length}` : ''}` }, { value: 'tasks', label: 'やること' }, { value: 'souvenir', label: 'お土産' }]} label="表示" />
       </div>

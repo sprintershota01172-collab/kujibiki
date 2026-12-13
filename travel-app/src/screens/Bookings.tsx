@@ -475,35 +475,23 @@ export default function Bookings() {
   return (
     <div className="screen framed bookings">
       <NavBar title="予約" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<SyncBadge />} />
-      <section className="frame-top" aria-label="予約の状況">
-        <div className="ft-row">
-          <span className="grow ellipsis">
-            フライト {flights.length}便 · ホテル {hotels.length}軒 · 店・観光 {reservations.length - needCount}/{reservations.length} 予約済み
+      <div className="frame-top info-line" aria-label="予約の状況">
+        {needCount > 0 && <span className="info-chip need">未予約 {needCount}件</span>}
+        {nextF && (
+          <span className="info-chip strong">
+            次のフライト {nextFm ? `${nextFm.md}(${nextFm.wd})` : ''} {nextF.depTime} {nextF.fromCode || nextF.fromName} → {nextF.toCode || nextF.toName}
           </span>
-        </div>
-        <div className="ft-row">
-          <b className="ft-k">次のフライト</b>
-          {nextF ? (
-            <>
-              <span className="ft-t">{nextFm ? `${nextFm.md}(${nextFm.wd})` : ''} {nextF.depTime}</span>
-              <span className="grow ellipsis">{nextF.fromCode || nextF.fromName} → {nextF.toCode || nextF.toName}</span>
-            </>
-          ) : (
-            <span className="grow ellipsis faint">未登録</span>
-          )}
-        </div>
-        <div className="ft-row">
-          <span className="grow ellipsis">
-            {needCount > 0 ? <span className="ft-need">未予約 {needCount}件</span> : '予約もれはありません'}
-            {uncovered.length > 0 ? ` · 宿が未登録の夜 ${uncovered.length}` : ''}
-          </span>
-          {!readOnly && (
-            <button className="ft-act" onClick={() => navigate(`/t/${trip.id}/import`)}>
-              <Icon name="upload" /> 資料から読み込む
-            </button>
-          )}
-        </div>
-      </section>
+        )}
+        <span className="info-chip">フライト {flights.length}便</span>
+        <span className="info-chip">ホテル {hotels.length}軒</span>
+        <span className="info-chip">店・観光 {reservations.length - needCount}/{reservations.length} 予約済み</span>
+        {uncovered.length > 0 && <span className="info-chip need">宿が未登録の夜 {uncovered.length}</span>}
+        {!readOnly && (
+          <button className="info-chip" onClick={() => navigate(`/t/${trip.id}/import`)}>
+            <Icon name="upload" /> 資料から読み込む
+          </button>
+        )}
+      </div>
       <div className="frame-ctl">
         <Segmented
           label="予約の種類"
