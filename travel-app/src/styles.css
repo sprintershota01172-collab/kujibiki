@@ -1843,3 +1843,32 @@ html[data-nav='forward']::view-transition-old(tabbar):only-child {
 html[data-nav='back']::view-transition-new(tabbar):only-child {
   animation: vt-pop-new 0.42s var(--ios) both;
 }
+
+/* ==========================================================================
+   v12 Dissolve — 画面はスライドせず「ジワー」っと溶けるように切り替える
+   前の画面がゆっくり薄れ、新しい画面がほんの少し奥から浮かび上がる。
+   （スワイプで戻るときだけは指に合わせて横に動く）
+   ========================================================================== */
+:root { --dissolve: cubic-bezier(0.37, 0, 0.18, 1); }
+::view-transition-old(root),
+html[data-nav]::view-transition-old(root) {
+  animation: vt-dissolve-out 0.5s var(--dissolve) both;
+  box-shadow: none;
+  z-index: auto;
+}
+::view-transition-new(root),
+html[data-nav]::view-transition-new(root) {
+  animation: vt-dissolve-in 0.62s var(--dissolve) both;
+  box-shadow: none;
+  z-index: auto;
+}
+html[data-nav]::view-transition-old(tabbar):only-child { animation: vt-fade-out 0.5s var(--dissolve) both; }
+html[data-nav]::view-transition-new(tabbar):only-child { animation: vt-fade-in 0.62s var(--dissolve) both; }
+::view-transition-group(tabbar) { animation-duration: 0.62s; animation-timing-function: var(--dissolve); }
+@keyframes vt-dissolve-out { to { opacity: 0; transform: scale(1.012); } }
+@keyframes vt-dissolve-in { from { opacity: 0; transform: scale(0.985); } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; } }
+@supports not (view-transition-name: none) {
+  .screen { animation: vt-fade-in 0.5s var(--dissolve); }
+}
