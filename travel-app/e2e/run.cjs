@@ -103,6 +103,12 @@ async function edgeSwipe(cdp, page, x0, dx, steps = 14, wait = 16) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(700);
 }
+async function edgeSwipeAt(cdp, page, x0, y, dx, steps = 14) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+  for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (dx * i) / steps, y: y + i * 0.5 }] }); await page.waitForTimeout(16); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(700);
+}
 async function pickDate(page, sel, isoDate) {
   await page.locator(sel).click();
   const sh = page.locator('.picker-sheet');
@@ -678,6 +684,11 @@ function check(name, ok, detail = '') {
       {
         const go = sp.locator('.plan-card .it-go').first();
         const href = (await go.count()) ? await go.getAttribute('href') : '';
+        const gb = await go.boundingBox();
+        await edgeSwipeAt(scdp, sp, gb.x + gb.width / 2, gb.y + gb.height / 2, -250);
+        const movedFromGo = await selDay();
+        await edgeSwipeAt(scdp, sp, gb.x + gb.width / 2, 300, 250);
+        check('予定: 「経路」ボタンの上から横スワイプしても日付が変わる', movedFromGo === 1 && (await selDay()) === 0 && sp.url().includes('/schedule'), String(movedFromGo));
         check('予定: 住所のある予定に「経路」ボタンがあり、地図の経路を開く', /google\.com\/maps\/dir|maps\.apple\.com/.test(href) && (await go.getAttribute('target')) === '_blank', href.slice(0, 80));
       }
       check('予定: 長押ししても文字が選択されない・詳細が開かない', selWhile === '' && (await sp.locator('.sheet').count()) === 0 && !(await sp.evaluate(() => document.documentElement.classList.contains('dnd-active'))), selWhile);
