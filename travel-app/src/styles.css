@@ -7,48 +7,48 @@
    - タップ領域は 44px 以上。端の余白 16px
    ========================================================= */
 :root {
-  --bg: #f6f6f5;
-  --bg-top: #f6f6f5;
-  --surface: #ffffff;
-  --surface-2: #ececea;
-  --raised: #ffffff;
-  --navy: #111111;
-  --navy-2: #1c1c1c;
-  --navy-3: #333333;
-  --band: #111111;
-  --on-band: #ffffff;
+  --bg: #fbf8e6;
+  --bg-top: #fbf8e6;
+  --surface: #fffdf3;
+  --surface-2: #f1ecd2;
+  --raised: #fffdf3;
+  --navy: #1b4332;
+  --navy-2: #22513b;
+  --navy-3: #2d6a4f;
+  --band: #1b4332;
+  --on-band: #fffdf3;
   --on-band-2: rgba(255, 255, 255, 0.7);
-  --fill: rgba(0, 0, 0, 0.05);
-  --fill2: rgba(0, 0, 0, 0.03);
-  --line: rgba(0, 0, 0, 0.09);
-  --line-strong: rgba(0, 0, 0, 0.2);
-  --text: #111111;
-  --text2: #555555;
-  --text3: #8c8c8c;
-  --ink: #111111;
-  --ink-press: #333333;
-  --on-ink: #ffffff;
-  --accent: #111111;
-  --accent-press: #333333;
-  --accent-soft: rgba(0, 0, 0, 0.06);
-  --accent-fill: #111111;
-  --on-accent: #ffffff;
-  --beige: #efefed;
-  --terra: #111111;
-  --terra-soft: rgba(0, 0, 0, 0.06);
+  --fill: rgba(27, 67, 50, 0.06);
+  --fill2: rgba(27, 67, 50, 0.035);
+  --line: rgba(27, 67, 50, 0.12);
+  --line-strong: rgba(27, 67, 50, 0.26);
+  --text: #1b4332;
+  --text2: #4b6656;
+  --text3: #879786;
+  --ink: #1b4332;
+  --ink-press: #2d6a4f;
+  --on-ink: #fffdf3;
+  --accent: #1b4332;
+  --accent-press: #2d6a4f;
+  --accent-soft: rgba(27, 67, 50, 0.08);
+  --accent-fill: #1b4332;
+  --on-accent: #fffdf3;
+  --beige: #f3eed6;
+  --terra: #1b4332;
+  --terra-soft: rgba(27, 67, 50, 0.08);
   --coral: var(--terra);
   --gold: var(--accent);
-  --gold-2: #555555;
+  --gold-2: #4b6656;
   --gold-soft: var(--accent-soft);
-  --ok: #111111;
-  --ok-soft: rgba(0, 0, 0, 0.06);
-  --warn: #111111;
-  --warn-soft: rgba(0, 0, 0, 0.07);
+  --ok: #1b4332;
+  --ok-soft: rgba(27, 67, 50, 0.08);
+  --warn: #1b4332;
+  --warn-soft: rgba(27, 67, 50, 0.09);
   --danger: #b42318;
   --danger-soft: rgba(180, 35, 24, 0.08);
-  --inverse: #111111;
-  --field: #ffffff;
-  --hero-grad: linear-gradient(#111111, #111111);
+  --inverse: #1b4332;
+  --field: #fffdf3;
+  --hero-grad: linear-gradient(#1b4332, #1b4332);
   --bg2: var(--surface);
   --card: var(--surface);
   --sep: var(--line);
@@ -1737,9 +1737,9 @@ body { font-family: var(--sans); font-feature-settings: 'palt' 1; letter-spacing
 /* 人のアイコンは白黒（同行者の色分けはしない） */
 .avatar { background: var(--text2) !important; color: var(--bg); }
 /* 地図: 番号の印・経路も白黒 */
-.marker-num { background: #111 !important; color: #fff; border-color: #fff; }
-.marker-hotel { background: #fff; color: #111; border-color: #111; }
-.marker-me { background: #111; box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.18); }
+.marker-num { background: var(--text) !important; color: #fffdf3; border-color: #fffdf3; }
+.marker-hotel { background: #fffdf3; color: var(--text); border-color: var(--text); }
+.marker-me { background: var(--text); box-shadow: 0 0 0 6px rgba(27, 67, 50, 0.18); }
 /* 写真は白黒で統一（読み込みの色ぶれをなくす） */
 .focus-thumb, .th-thumb, .tc-thumb, .trip-card .thumb, .place-photo, .hero-photo, .cover-photo { filter: grayscale(1) contrast(1.05); }
 .toast { background: var(--inverse); color: var(--bg); }

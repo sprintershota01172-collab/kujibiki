@@ -93,7 +93,7 @@ export default function MapScreen() {
         .bindPopup(`<b>${esc(p.title)}</b><br>${esc(fmtDateShort(p.date))} ${esc(p.startTime)}`)
         .addTo(g);
     }
-    for (const line of byDay.values()) if (line.length > 1) L.polyline(line, { color: '#111111', weight: 2.5, opacity: 0.7, dashArray: '5 7' }).addTo(g);
+    for (const line of byDay.values()) if (line.length > 1) L.polyline(line, { color: '#1b4332', weight: 2.5, opacity: 0.7, dashArray: '5 7' }).addTo(g);
     for (const h of hotelList) {
       const ll: [number, number] = [h.lat!, h.lng!];
       pts.push(ll);

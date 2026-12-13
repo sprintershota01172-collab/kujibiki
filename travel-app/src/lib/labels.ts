@@ -4,16 +4,16 @@ import type { IconName } from '../ui/Icon';
 
 /** 種類ごとの表示。v12 は白黒: 印は黒、支出の内訳グラフはグレーの濃淡で区別する */
 export const PLAN_LABEL: Record<PlanType, { label: string; emoji: string; icon: IconName; color: string }> = {
-  flight: { label: '飛行機', emoji: '✈️', icon: 'plane', color: '#111111' },
-  train: { label: '電車', emoji: '🚆', icon: 'train', color: '#111111' },
-  bus: { label: 'バス', emoji: '🚌', icon: 'bus', color: '#111111' },
-  car: { label: 'レンタカー', emoji: '🚗', icon: 'car', color: '#111111' },
-  hotel: { label: 'ホテル', emoji: '🏨', icon: 'bed', color: '#111111' },
-  restaurant: { label: 'レストラン', emoji: '🍽️', icon: 'utensils', color: '#111111' },
-  sightseeing: { label: '観光', emoji: '📍', icon: 'landmark', color: '#111111' },
-  shopping: { label: 'ショッピング', emoji: '🛍️', icon: 'shopping', color: '#111111' },
-  free: { label: '自由時間', emoji: '☕️', icon: 'coffee', color: '#111111' },
-  other: { label: 'その他', emoji: '📝', icon: 'note', color: '#111111' },
+  flight: { label: '飛行機', emoji: '✈️', icon: 'plane', color: '#1b4332' },
+  train: { label: '電車', emoji: '🚆', icon: 'train', color: '#1b4332' },
+  bus: { label: 'バス', emoji: '🚌', icon: 'bus', color: '#1b4332' },
+  car: { label: 'レンタカー', emoji: '🚗', icon: 'car', color: '#1b4332' },
+  hotel: { label: 'ホテル', emoji: '🏨', icon: 'bed', color: '#1b4332' },
+  restaurant: { label: 'レストラン', emoji: '🍽️', icon: 'utensils', color: '#1b4332' },
+  sightseeing: { label: '観光', emoji: '📍', icon: 'landmark', color: '#1b4332' },
+  shopping: { label: 'ショッピング', emoji: '🛍️', icon: 'shopping', color: '#1b4332' },
+  free: { label: '自由時間', emoji: '☕️', icon: 'coffee', color: '#1b4332' },
+  other: { label: 'その他', emoji: '📝', icon: 'note', color: '#1b4332' },
 };
 
 export const EXPENSE_LABEL: Record<ExpenseCategory, { label: string; emoji: string; icon: IconName; color: string }> = {
