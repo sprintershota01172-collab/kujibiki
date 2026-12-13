@@ -6,7 +6,7 @@ import { nowLabel, toMinutes } from '../lib/dates';
 import { flightTiming, mergedTimeline } from '../lib/schedule';
 import { destTitle, tripPhase, type TripPhase } from '../lib/tripStatus';
 import type { Flight, Hotel, Plan, Trip } from '../lib/types';
-import { useNow } from '../ui/hooks';
+import { useNow, warmTrip } from '../ui/hooks';
 import { Icon, type IconName } from '../ui/Icon';
 import { navigate } from '../ui/router';
 import { useToast } from '../ui/toast';
@@ -49,7 +49,7 @@ function TripCard({ d, now }: { d: TripData; now: number }) {
   const bg = photo.url ? `url("${photo.url.replace(/"/g, '%22')}")` : photo.tone || undefined;
   const credit = photo.credit ? `写真: ${[photo.credit.artist, photo.credit.license].filter(Boolean).join(' / ')} · Wikimedia Commons` : undefined;
   return (
-    <button className={`trip-card ${p.phase}`} onClick={() => navigate(`/t/${trip.id}`)} aria-label={`${trip.name || title}を開く`}>
+    <button className={`trip-card ${p.phase}`} onPointerDown={() => warmTrip(trip.id)} onClick={() => navigate(`/t/${trip.id}`)} aria-label={`${trip.name || title}を開く`}>
       <span className="tc-media" aria-hidden="true" style={bg ? { backgroundImage: bg } : undefined} title={credit} />
       <span className="tc-main">
         <b className="tc-title ellipsis">{title}</b>
@@ -150,7 +150,7 @@ function FocusCard({ d, now }: { d: TripData; now: number }) {
   const todo = d.toBook.length;
   const bg = photo.url ? `url("${photo.url.replace(/"/g, '%22')}")` : photo.tone || undefined;
   return (
-    <section className={`focus-card ${p.phase}`} aria-label="いちばん近い旅行">
+    <section className={`focus-card ${p.phase}`} aria-label="いちばん近い旅行" onPointerDown={() => warmTrip(d.trip.id)}>
       <button className="focus-main" onClick={() => navigate(`/t/${trip.id}`)} aria-label={`${trip.name || title}を開く`}>
         <span className="focus-top">
           <span className={`status-pill ${p.phase}`}>

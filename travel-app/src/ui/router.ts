@@ -66,7 +66,7 @@ function transition(dir: Dir, update: () => void) {
     const vt = doc.startViewTransition(async () => {
       flushSync(update);
       window.scrollTo(0, 0);
-      await new Promise((r) => setTimeout(r, 60));
+      await settled();
     });
     vt.finished.finally(() => {
       running = false;
@@ -76,6 +76,51 @@ function transition(dir: Dir, update: () => void) {
     running = false;
     update();
   }
+}
+
+/**
+ * 新しい画面の中身（端末のデータ・文字のフォント）が揃うのを待つ。
+ * 画面の更新が 30ms 途切れたら揃ったとみなす。待つのは最大 200ms（その間は前の画面が表示されたまま）。
+ * 揃ってから切り替えるので、切り替わった直後に中身が飛び込んでくる「ガタつき」が起きない。
+ */
+function settled(): Promise<void> {
+  const root = document.getElementById('root');
+  return new Promise((resolve) => {
+    let quiet: ReturnType<typeof setTimeout> | undefined;
+    let fontsOk = false;
+    let domOk = false;
+    const done = () => {
+      mo?.disconnect();
+      clearTimeout(quiet);
+      clearTimeout(cap);
+      resolve();
+    };
+    const check = () => fontsOk && domOk && done();
+    const arm = () => {
+      domOk = false;
+      clearTimeout(quiet);
+      quiet = setTimeout(() => {
+        domOk = true;
+        check();
+      }, 30);
+    };
+    const mo = root && typeof MutationObserver !== 'undefined' ? new MutationObserver(arm) : null;
+    mo?.observe(root!, { childList: true, subtree: true, characterData: true });
+    const cap = setTimeout(done, 200);
+    arm();
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    // 描画した文字のフォントの読み込みが始まるのを1フレーム待ってから確認する
+    requestAnimationFrame(() => {
+      if (!fonts || fonts.status === 'loaded') {
+        fontsOk = true;
+        check();
+      } else
+        void fonts.ready.then(() => {
+          fontsOk = true;
+          check();
+        });
+    });
+  });
 }
 
 export function navigate(path: string, opts: { replace?: boolean } = {}) {

@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { liveQuery } from 'dexie';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { db } from '../lib/db';
 import { listByTrip } from '../lib/repo';
-import type { ID, SyncTable, TableTypes, Trip } from '../lib/types';
+import { SYNC_TABLES, type ID, type SyncTable, type TableTypes, type Trip } from '../lib/types';
 
 export function useTrip(id: ID | undefined): Trip | null | undefined {
   return useLiveQuery(async () => {
@@ -12,8 +13,105 @@ export function useTrip(id: ID | undefined): Trip | null | undefined {
   }, [id]);
 }
 
-export function useTripRows<K extends Exclude<SyncTable, 'trips'>>(table: K, tripId: ID | undefined): TableTypes[K][] | undefined {
-  return useLiveQuery(() => (tripId ? listByTrip(table, tripId) : Promise.resolve([] as TableTypes[K][])), [table, tripId]);
+/* ---------------------------------------------------------------
+ * 旅行ごとのデータを「まとめて1回」読み、画面どうしで共有する。
+ * 以前は画面ごと・表ごとに別々に読んでいたため、データが1つ届くたびに画面を描き直し
+ * （概要では9回）、画面の切り替えや日付の切り替えがカクついていた。
+ * - 1回の読み取り（1トランザクション）で全部の表を読む → 描き直しは1回
+ * - タブを移っても読み直さない（購読をやめてから60秒は保持し、その間も変更は自動で反映）
+ * - 旅行カードに触れた時点で読み始められる（warmTrip）
+ * --------------------------------------------------------------- */
+type TripTable = Exclude<SyncTable, 'trips'>;
+const TRIP_TABLES = SYNC_TABLES.filter((t): t is TripTable => t !== 'trips');
+export type TripData = { [K in TripTable]: TableTypes[K][] };
+interface TripStore {
+  data?: TripData;
+  listeners: Set<() => void>;
+  sub?: { unsubscribe(): void };
+  idle?: ReturnType<typeof setTimeout>;
+  holds: number;
+}
+const tripStores = new Map<ID, TripStore>();
+const KEEP_MS = 60_000;
+const EMPTY: never[] = [];
+
+function tripStore(id: ID): TripStore {
+  let s = tripStores.get(id);
+  if (!s) {
+    s = { listeners: new Set(), holds: 0 };
+    tripStores.set(id, s);
+  }
+  return s;
+}
+function startStore(id: ID, s: TripStore) {
+  if (s.idle) {
+    clearTimeout(s.idle);
+    s.idle = undefined;
+  }
+  if (s.sub) return;
+  s.sub = liveQuery(() =>
+    db.transaction('r', TRIP_TABLES.map((t) => db[t]), async () => {
+      const rows = await Promise.all(TRIP_TABLES.map((t) => listByTrip(t, id)));
+      return Object.fromEntries(TRIP_TABLES.map((t, i) => [t, rows[i]])) as TripData;
+    }),
+  ).subscribe({
+    next: (d) => {
+      s.data = d;
+      s.listeners.forEach((fn) => fn());
+    },
+    error: () => {
+      /* 読み取りに失敗しても画面は前のデータのまま */
+    },
+  });
+}
+function releaseStore(id: ID, s: TripStore) {
+  if (s.listeners.size || s.holds) return;
+  if (s.idle) clearTimeout(s.idle);
+  s.idle = setTimeout(() => {
+    if (s.listeners.size || s.holds) return;
+    s.sub?.unsubscribe();
+    tripStores.delete(id);
+  }, KEEP_MS);
+}
+const subscribers = new Map<ID, (fn: () => void) => () => void>();
+function subscribeTrip(id: ID) {
+  let f = subscribers.get(id);
+  if (!f) {
+    f = (fn: () => void) => {
+      const s = tripStore(id);
+      s.listeners.add(fn);
+      startStore(id, s);
+      return () => {
+        s.listeners.delete(fn);
+        releaseStore(id, s);
+      };
+    };
+    subscribers.set(id, f);
+  }
+  return f;
+}
+const noopSubscribe = () => () => {};
+
+/** 旅行を開く前に読み始める（指が触れた時点で呼ぶと、開いたときにはデータが揃っている） */
+export function warmTrip(id: ID) {
+  const s = tripStore(id);
+  s.holds++;
+  startStore(id, s);
+  setTimeout(() => {
+    s.holds--;
+    releaseStore(id, s);
+  }, 3000);
+}
+
+/** 旅行の全データ（読み込み中は undefined） */
+export function useTripData(tripId: ID | undefined): TripData | undefined {
+  return useSyncExternalStore(tripId ? subscribeTrip(tripId) : noopSubscribe, () => (tripId ? tripStores.get(tripId)?.data : undefined));
+}
+
+export function useTripRows<K extends TripTable>(table: K, tripId: ID | undefined): TableTypes[K][] | undefined {
+  const d = useTripData(tripId);
+  if (!tripId) return EMPTY as TableTypes[K][];
+  return d?.[table] as TableTypes[K][] | undefined;
 }
 
 export function useRecord<K extends SyncTable>(table: K, id: ID | null | undefined): TableTypes[K] | null | undefined {
