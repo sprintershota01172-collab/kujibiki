@@ -92,7 +92,7 @@ function transition(dir: Dir, update: () => void) {
 
 /**
  * 新しい画面の中身（端末のデータ・文字のフォント）が揃うのを待つ。
- * 画面の更新が 30ms 途切れたら揃ったとみなす。待つのは最大 200ms（その間は前の画面が表示されたまま）。
+ * 画面の更新が 24ms 途切れたら揃ったとみなす。待つのは最大 120ms（その間は前の画面が表示されたまま）。
  * 揃ってから切り替えるので、切り替わった直後に中身が飛び込んでくる「ガタつき」が起きない。
  */
 function settled(): Promise<void> {
@@ -114,11 +114,11 @@ function settled(): Promise<void> {
       quiet = setTimeout(() => {
         domOk = true;
         check();
-      }, 30);
+      }, 24);
     };
     const mo = root && typeof MutationObserver !== 'undefined' ? new MutationObserver(arm) : null;
     mo?.observe(root!, { childList: true, subtree: true, characterData: true });
-    const cap = setTimeout(done, 200);
+    const cap = setTimeout(done, 120);
     arm();
     const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
     // 描画した文字のフォントの読み込みが始まるのを1フレーム待ってから確認する

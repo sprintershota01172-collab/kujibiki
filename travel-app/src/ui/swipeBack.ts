@@ -14,7 +14,8 @@ const EDGE = 24; // 左端の反応幅（px）
 const LOCK = 6; // 縦か横かを決めるまでの移動量（px）
 const COMMIT_RATIO = 0.35; // 画面幅のこの割合以上動かしたら戻る
 const COMMIT_SPEED = 0.45; // 速く払ったら（px/ms）短くても戻る
-const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+// iOS の画面遷移に近い曲線（すっと動き出し、最後はゆっくり止まる）
+const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
 interface Drag {
   x: number;
@@ -113,11 +114,12 @@ export function installSwipeBack() {
     busy = true;
     try {
       if (!commit) {
-        await animateTo(g, 0, 200);
+        await animateTo(g, 0, 340);
         cleanup(g, true);
         return;
       }
-      await animateTo(g, w, Math.max(120, Math.min(240, ((w - g.dx) / Math.max(v, 1)) | 0)));
+      // 指を離した速さを引き継いで、残りの距離を滑らかに動かす
+      await animateTo(g, w, Math.max(180, Math.min(340, ((w - g.dx) / Math.max(v, 0.9)) * 1.6) | 0));
       const before = location.hash;
       skipNextTransition();
       g.back.click();
@@ -126,14 +128,14 @@ export function installSwipeBack() {
       if (location.hash === before) {
         // 戻れなかった（確認ダイアログで取り消した等）→ 元の位置へ
         skipNextTransition(false);
-        await animateTo(g, 0, 200);
+        await animateTo(g, 0, 340);
         cleanup(g, true);
         return;
       }
       cleanup(g, false);
       window.scrollTo(0, 0);
       // 戻った先の画面は、少し左から滑らかに現れる（iOS の戻る動きに近づける）
-      g.app!.animate?.([{ transform: 'translate3d(-28px,0,0)', opacity: 0.55 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE });
+      g.app!.animate?.([{ transform: 'translate3d(-24%,0,0)', opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: EASE });
     } finally {
       busy = false;
     }
