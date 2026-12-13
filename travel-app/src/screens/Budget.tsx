@@ -15,7 +15,7 @@ import { navigate } from '../ui/router';
 import { Sheet } from '../ui/Sheet';
 import { DateField, tripDayChips } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
-import { SyncBadge, useTripCtx } from './TripShell';
+import { MoreButton, SyncBadge, useTripCtx } from './TripShell';
 import { Glyph, NavBar } from '../ui/kit';
 
 function ExpenseForm({ expense, onClose }: { expense?: Expense; onClose: () => void }) {
@@ -273,7 +273,7 @@ export default function Budget() {
 
   return (
     <div className="screen framed budget">
-      <NavBar title="お金" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<SyncBadge />} />
+      <NavBar title="お金" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<><SyncBadge /><MoreButton /></>} />
 
       <div className="frame-top info-line" aria-label="予算の状況">
         <span className={`info-chip strong${trip.budget > 0 && s.remaining < 0 ? ' danger' : ''}`}>

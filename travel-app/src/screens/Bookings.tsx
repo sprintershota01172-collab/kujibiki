@@ -18,7 +18,7 @@ import { navigate } from '../ui/router';
 import { Sheet } from '../ui/Sheet';
 import { DateField, TimeField, tripDayChips } from '../ui/pickers';
 import { errorText, useToast } from '../ui/toast';
-import { SyncBadge, useTripCtx } from './TripShell';
+import { MoreButton, SyncBadge, useTripCtx } from './TripShell';
 import { SourceLine, unverifiedLabels } from '../ui/SourceLine';
 import { Segmented } from '../ui/form';
 import { Glyph, NavBar, SectionTitle } from '../ui/kit';
@@ -474,7 +474,7 @@ export default function Bookings() {
 
   return (
     <div className="screen framed bookings">
-      <NavBar title="予約" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<SyncBadge />} />
+      <NavBar title="予約" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<><SyncBadge /><MoreButton /></>} />
       <div className="frame-top info-line" aria-label="予約の状況">
         {needCount > 0 && <span className="info-chip need">未予約 {needCount}件</span>}
         {nextF && (

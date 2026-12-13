@@ -79,7 +79,21 @@ export const MORE: { key: string; label: string; icon: IconName; desc: string }[
 /** 旅行内の各画面の共通ヘッダー（戻る先は既定で概要） */
 export function TripHeader({ title, right, backTo, backLabel }: { title?: string; right?: ReactNode; backTo?: string; backLabel?: string }) {
   const { trip } = useTripCtx();
-  return <NavBar title={title} sub={trip.name} backLabel={backLabel ?? '概要'} onBack={() => navigate(backTo ?? `/t/${trip.id}`)} right={right} />;
+  // どのページからも、右上の「…」でほかの機能へ直接移れる
+  return (
+    <NavBar
+      title={title}
+      sub={trip.name}
+      backLabel={backLabel ?? '概要'}
+      onBack={() => navigate(backTo ?? `/t/${trip.id}`)}
+      right={
+        <>
+          {right}
+          <MoreButton />
+        </>
+      }
+    />
+  );
 }
 
 /** 予定タブ上部の「リスト / 地図」切り替え（地図は同じタブ内の表示モード） */
@@ -340,10 +354,19 @@ function TripMenuBridge({ onOpen, onEdit }: { onOpen: () => void; onEdit: () => 
 export function openTripEdit() {
   window.dispatchEvent(new Event(OPEN_EDIT));
 }
+/** 旅行内のどのページでも右上に置く「…」。ほかの機能の一覧を開く（同期の競合があれば件数も出す） */
 export function MoreButton() {
+  const { trip } = useTripCtx();
+  const conflicts = useLiveQuery(() => db.conflicts.where('tripId').equals(trip.id).filter((c) => !c.resolved).count(), [trip.id]) ?? 0;
   return (
-    <button className="icon-btn" aria-label="メニュー" onClick={() => window.dispatchEvent(new Event(OPEN_MORE))}>
-      <Icon name="more" />
+    <button
+      className="icon-btn"
+      aria-label={conflicts > 0 ? `メニュー（確認が必要な変更 ${conflicts}件）` : 'メニュー'}
+      onClick={() => window.dispatchEvent(new Event(OPEN_MORE))}
+      style={{ position: 'relative' }}
+    >
+      <Icon name="more" stroke={2.25} />
+      {conflicts > 0 && <span className="tab-dot">{conflicts}</span>}
     </button>
   );
 }

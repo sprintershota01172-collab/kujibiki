@@ -13,7 +13,7 @@ import { Glyph, NavBar } from '../ui/kit';
 import { useOnline, useTripRows } from '../ui/hooks';
 import { Icon, iconSvg } from '../ui/Icon';
 import { navigate } from '../ui/router';
-import { ScheduleViewSwitch, useTripCtx } from './TripShell';
+import { MoreButton, ScheduleViewSwitch, useTripCtx } from './TripShell';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -124,7 +124,7 @@ export default function MapScreen() {
 
   return (
     <div className="screen">
-      <NavBar title="地図" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} />
+      <NavBar title="地図" sub={trip.name} backLabel="概要" onBack={() => navigate(`/t/${trip.id}`)} right={<MoreButton />} />
       <ScheduleViewSwitch view="map" />
       <div className="chips" style={{ marginBottom: 10 }}>
         <button className={`chip${day === 'all' ? ' on' : ''}`} onClick={() => setDay('all')}>
