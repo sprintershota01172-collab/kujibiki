@@ -621,7 +621,7 @@ function check(name, ok, detail = '') {
       const scdp = await sctx.newCDPSession(sp);
       await sp.goto(`${base}#/settings`);
       await sp.getByRole('button', { name: /ハワイのサンプルを追加/ }).click();
-      await sp.locator('.trip-head-v11').waitFor({ timeout: 8000 });
+      await sp.locator('.trip-overview .frame-main').waitFor({ timeout: 8000 });
       const tid = sp.url().match(/#\/t\/([^/?]+)/)[1];
       await sp.goto(`${base}#/t/${tid}/schedule`);
       await sp.locator('.nav-back').first().waitFor();
@@ -748,11 +748,11 @@ function check(name, ok, detail = '') {
           await sp.goto(`${base}#/t/${tid}${pg ? '/' + pg : ''}`);
           await sp.locator('.screen.framed .frame-main').waitFor({ timeout: 5000 });
           await sp.waitForTimeout(400);
-          rects[pg || 'overview'] = await sp.evaluate(() => ['.frame-top', '.frame-ctl', '.frame-main'].map((q) => { const r = document.querySelector('.screen.framed ' + q).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }).concat([[document.documentElement.scrollHeight - innerHeight, 0]]));
+          rects[pg || 'overview'] = await sp.evaluate(() => ['.frame-top', '.frame-ctl', '.frame-main'].map((q) => { const el = document.querySelector('.screen.framed ' + q); if (!el) return [null, 0]; const r = el.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }).concat([[document.documentElement.scrollHeight - innerHeight, 0]]));
         }
         const ref = JSON.stringify(rects.schedule);
-        const same = ['bookings', 'budget', 'packing'].every((k) => JSON.stringify(rects[k]) === ref) && JSON.stringify(rects.overview.slice(0, 2)) === JSON.stringify(rects.schedule.slice(0, 2)) && rects.overview[2][0] === rects.schedule[2][0];
-        check('枠: 全ページで要約・切り替え・一覧の枠が同じ位置と高さ（ページ全体はスクロールしない）', same && Object.values(rects).every((r) => r[3][0] <= 0), JSON.stringify(rects));
+        const same = ['bookings', 'budget', 'packing'].every((k) => JSON.stringify(rects[k]) === ref) && rects.overview[0][0] === null && rects.overview[1][0] === rects.schedule[0][0] && rects.overview[1][1] === rects.schedule[1][1];
+        check('枠: 予定・予約・お金・持ち物は枠が同じ位置と高さ、概要は上の札の行をなくして日付が一番上（ページ全体はスクロールしない）', same && Object.values(rects).every((r) => r[3][0] <= 0), JSON.stringify(rects));
         await sp.goto(`${base}#/t/${tid}`);
         await sp.locator('.trip-overview .frame-main .tl-pop').first().waitFor();
         await sp.waitForTimeout(300);
@@ -826,7 +826,10 @@ function check(name, ok, detail = '') {
         const notifyShown = await sp.locator('.trip-settings').getByText('カレンダーに追加').first().waitFor({ timeout: 3000 }).then(() => true).catch(() => false);
         check('設定: 同じ画面で「通知」に切り替えられる（下のタブは概要のまま）', notifyShown && (await sp.locator('.tabbar nav a.on').first().innerText()).includes('概要'));
         const o = rects.overview;
-        check('枠: 概要は予定の枠がいちばん大きい', o[2][1] > o[0][1] * 3 && o[2][1] > 300, `${o[2][1]}px`);
+        check('枠: 概要は予定の枠がいちばん大きい（上の札の行の分だけ広い）', o[2][1] > 300 && o[2][0] < rects.schedule[2][0], `${o[2][1]}px`);
+        await sp.goto(`${base}#/t/${tid}`);
+        await sp.locator('.trip-overview .frame-main').waitFor();
+        check('概要: 現地時間・天気・持ち物・やることの札を出さない', (await sp.locator('.trip-overview .info-line, .trip-overview .frame-top').count()) === 0);
       }
       await sctx.close();
     }
@@ -846,7 +849,7 @@ function check(name, ok, detail = '') {
       const B = await mk();
       await A.pg.goto(`${base}#/settings`);
       await A.pg.getByRole('button', { name: /ハワイのサンプルを追加/ }).click();
-      await A.pg.locator('.trip-head-v11').waitFor({ timeout: 8000 });
+      await A.pg.locator('.trip-overview .frame-main').waitFor({ timeout: 8000 });
       const tid = A.pg.url().match(/#\/t\/([^/?]+)/)[1];
       await A.pg.goto(`${base}#/t/${tid}/share`);
       await A.pg.getByRole('button', { name: /リンクで送る/ }).click();
@@ -857,7 +860,7 @@ function check(name, ok, detail = '') {
       await B.pg.locator('.receive-card').waitFor({ timeout: 8000 });
       check('パートナー共有: 相手の画面に旅行の内容が出る・アドレス欄からデータを消す', (await B.pg.locator('.receive-card h2').innerText()).includes('ハワイ') && !B.pg.url().includes('d='), B.pg.url());
       await B.pg.getByRole('button', { name: 'この旅行を受け取る' }).click();
-      await B.pg.locator('.trip-head-v11').waitFor({ timeout: 8000 });
+      await B.pg.locator('.trip-overview .frame-main').waitFor({ timeout: 8000 });
       check('パートナー共有: 受け取ると相手の端末に同じ旅行が入る', B.pg.url().includes(`/t/${tid}`), B.pg.url());
       // 相手が予定名を直して送り返す
       await B.pg.evaluate(() => new Promise((res) => { const r = indexedDB.open('tabiori'); r.onsuccess = () => { const tx = r.result.transaction('plans', 'readwrite'); const st = tx.objectStore('plans'); const q = st.getAll(); q.onsuccess = () => { const p = q.result.find((x) => x.title === 'ワイキキビーチを散歩'); p.title = 'ワイキキビーチで夕日'; p.updatedAt = Date.now() + 1000; st.put(p); }; tx.oncomplete = () => res(); }; }));
@@ -871,7 +874,7 @@ function check(name, ok, detail = '') {
       await A.pg.getByRole('button', { name: '読み込む' }).click();
       await A.pg.locator('.receive-card').waitFor({ timeout: 8000 });
       await A.pg.getByRole('button', { name: '変更をまとめる' }).click();
-      await A.pg.locator('.trip-head-v11').waitFor({ timeout: 8000 });
+      await A.pg.locator('.trip-overview .frame-main').waitFor({ timeout: 8000 });
       const titles = await A.pg.evaluate((id) => new Promise((res) => { const r = indexedDB.open('tabiori'); r.onsuccess = () => { const q = r.result.transaction('plans').objectStore('plans').getAll(); q.onsuccess = () => res(q.result.filter((p) => p.tripId === id && !p.deleted).map((p) => p.title)); }; }), tid);
       check('パートナー共有: 送り返された変更がまとまる（重複しない）', titles.includes('ワイキキビーチで夕日') && !titles.includes('ワイキキビーチを散歩') && titles.length === 17, `${titles.length}件`);
       await A.c.close();
