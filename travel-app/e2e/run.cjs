@@ -724,7 +724,7 @@ function check(name, ok, detail = '') {
       await sp.goto(`${base}#/t/${tid}`);
       await sp.locator('.tool-strip .tool').first().waitFor();
       const toolTops = await sp.locator('.tool-strip .tool').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-      check('概要: その他の機能を横一列で表示', toolTops.length >= 6 && new Set(toolTops).size === 1, JSON.stringify(toolTops));
+      check('概要: その他の機能を横一列で表示', toolTops.length >= 5 && new Set(toolTops).size === 1, JSON.stringify(toolTops));
       await sp.locator('.tool-strip .tool', { hasText: '行きたい場所' }).click();
       await sp.locator('.wish-add input').waitFor({ timeout: 5000 });
       check('行きたい場所: 概要から開ける', sp.url().endsWith(`/t/${tid}/spots`), sp.url());
@@ -764,8 +764,9 @@ function check(name, ok, detail = '') {
         check('枠: 予定が少ない日でも予定の枠の位置と大きさは変わらない', b1[0] === b2[0] && b1[1] === b2[1] && b1[2] !== b2[2], `${JSON.stringify(b1)} / ${JSON.stringify(b2)}`);
         const tabs = await sp.locator('.tabbar nav > a:not(.rail-only), .tabbar nav > button.mobile-only').allInnerTexts();
         check('タブ: 予約・お金・その他のタブを外し「概要・予定」の2つ', tabs.map((t) => t.trim()).join(',') === '概要,予定', tabs.join(','));
-        await sp.locator('.tool-strip .tool', { hasText: 'すべて' }).click();
-        check('その他の機能: 概要の「すべて」から一覧を開ける', await sp.locator('.sheet').waitFor({ timeout: 3000 }).then(() => true).catch(() => false));
+        check('概要: 「すべて」は道具の列に出さない', (await sp.locator('.tool-strip .tool', { hasText: 'すべて' }).count()) === 0);
+        await sp.locator('.nav button[aria-label="メニュー"]').click();
+        check('その他の機能: 概要の右上「…」から一覧を開ける', await sp.locator('.sheet').waitFor({ timeout: 3000 }).then(() => true).catch(() => false));
         await sp.keyboard.press('Escape');
         await sp.goto(`${base}#/t/${tid}`);
         await sp.locator('.trip-overview .tool-strip').waitFor();
@@ -773,12 +774,13 @@ function check(name, ok, detail = '') {
         const sched = await sp.evaluate(() => { const m = document.querySelector('.trip-overview .frame-main').getBoundingClientRect(); const b = document.querySelector('.trip-overview .ov-sched').getBoundingClientRect(); return [Math.round(m.width), Math.round(b.width)]; });
         check('概要: 右の列（最初の予定・残りの金額など）をなくし、予定の枠が横いっぱい', (await sp.locator('.ov-side, .side-tile').count()) === 0 && sched[0] === sched[1], JSON.stringify(sched));
         check('概要: 「予約」「お金」は下の道具の列（行きたい場所などと同じ並び）', tools[0] === '予約' && tools[1] === 'お金' && tools.includes('行きたい場所'), tools.join(','));
-        await sp.locator('.tool-strip .tool', { hasText: 'すべて' }).click();
+        await sp.locator('.sheet').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+        await sp.locator('.nav button[aria-label="メニュー"]').click();
         await sp.locator('.sheet').waitFor();
         const sheetText = await sp.locator('.sheet').innerText();
         await sp.keyboard.press('Escape');
         await sp.locator('.sheet').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
-        check('概要: 「旅の記録」「書類」「資料を読み込む」「アシスタント」は道具の列・メニューに出さない（すぐ見る書類の札もなし）', !tools.some((t) => /旅の記録|書類|資料を読み込む|アシスタント/.test(t)) && !/旅の記録|書類|資料を読み込む|アシスタント/.test(sheetText) && (await sp.locator('.pinned-docs').count()) === 0, tools.join(','));
+        check('概要: 「旅の記録」「書類」「資料を読み込む」「アシスタント」「パートナー共有」「通知」は道具の列・メニューに出さない（すぐ見る書類の札もなし）', !tools.some((t) => /旅の記録|書類|資料を読み込む|アシスタント|パートナー共有|通知/.test(t)) && !/旅の記録|書類|資料を読み込む|アシスタント|パートナー共有|通知/.test(sheetText) && (await sp.locator('.pinned-docs').count()) === 0, tools.join(','));
         await sp.locator('.tool-strip .tool', { hasText: '予約' }).click();
         await sp.waitForURL(/\/bookings$/);
         check('概要: 道具の「予約」から予約ページへ（下のタブは概要のまま）', (await sp.locator('.tabbar nav a.on').first().innerText()).includes('概要'));
@@ -804,6 +806,25 @@ function check(name, ok, detail = '') {
         await sp.locator('.sheet').getByText('持ち物', { exact: false }).first().click();
         await sp.waitForURL(/\/packing$/, { timeout: 4000 }).catch(() => {});
         check('メニュー: 予定ページから直接「持ち物」へ移れる', sp.url().endsWith('/packing'), sp.url());
+        // ヘッダーの歯車 → 旅行の設定（パートナー共有・通知をまとめて管理）
+        const gearOk = [];
+        for (const k of ['', 'schedule', 'map', 'bookings', 'budget', 'packing', 'spots']) {
+          await sp.goto(`${base}#/t/${tid}${k ? '/' + k : ''}`);
+          const g = sp.locator('.nav button[aria-label^="旅行の設定"]');
+          const ok = await g.first().waitFor({ timeout: 4000 }).then(() => true).catch(() => false);
+          gearOk.push(`${k || 'overview'}:${await g.count()}${ok ? 'o' : 'x'}`);
+        }
+        check('設定: 旅行内の各ページのヘッダーに歯車が1つ', gearOk.every((m) => m.endsWith(':1o')), gearOk.join(' '));
+        await sp.goto(`${base}#/t/${tid}/schedule`);
+        await sp.locator('.nav button[aria-label^="旅行の設定"]').click();
+        await sp.waitForURL(/\/share$/, { timeout: 4000 }).catch(() => {});
+        const setTitle = await sp.locator('.trip-settings .nav-title').first().innerText().catch(() => '');
+        const shareShown = await sp.locator('.trip-settings').getByText('旅のメンバー').first().waitFor({ timeout: 3000 }).then(() => true).catch(() => false);
+        check('設定: 歯車で「旅行の設定」が開き、パートナー共有が表示される', /旅行の設定/.test(setTitle) && shareShown, setTitle);
+        await sp.locator('.trip-settings-seg').getByText('通知').click();
+        await sp.waitForURL(/\/notify$/, { timeout: 4000 }).catch(() => {});
+        const notifyShown = await sp.locator('.trip-settings').getByText('カレンダーに追加').first().waitFor({ timeout: 3000 }).then(() => true).catch(() => false);
+        check('設定: 同じ画面で「通知」に切り替えられる（下のタブは概要のまま）', notifyShown && (await sp.locator('.tabbar nav a.on').first().innerText()).includes('概要'));
         const o = rects.overview;
         check('枠: 概要は予定の枠がいちばん大きい', o[2][1] > o[0][1] * 3 && o[2][1] > 300, `${o[2][1]}px`);
       }

@@ -7,7 +7,7 @@ import { buildIcs, REMINDER_LABEL, type NotifyPrefs, type Reminder, type Reminde
 import { Empty, Toggle, ToggleRow } from '../ui/form';
 import { Icon, type IconName } from '../ui/Icon';
 import { errorText, useToast } from '../ui/toast';
-import { TripHeader, useTripCtx } from './TripShell';
+import { ScreenWrap, useTripCtx } from './TripShell';
 import { Glyph } from '../ui/kit';
 
 const LEADS = [10, 15, 30, 60, 90, 120, 180, 240, 1440];
@@ -21,7 +21,7 @@ function isStandalone() {
 }
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-export default function Notifications() {
+export default function Notifications({ embedded = false }: { embedded?: boolean }) {
   const { trip } = useTripCtx();
   const toast = useToast();
   const [prefs, setPrefs] = useState<NotifyPrefs | null>(null);
@@ -76,8 +76,7 @@ export default function Notifications() {
   const upcoming = list.filter((r) => r.at >= now).sort((a, b) => a.at - b.at);
 
   return (
-    <div className="screen">
-      <TripHeader title="通知" />
+    <ScreenWrap embedded={embedded} title="通知">
 
       <div className="section-title" style={{ marginTop: 8 }}>確実に通知を受け取る</div>
       <div className="card">
@@ -160,6 +159,6 @@ export default function Notifications() {
           )}
         </div>
       )}
-    </div>
+    </ScreenWrap>
   );
 }

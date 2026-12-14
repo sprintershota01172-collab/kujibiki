@@ -23,10 +23,9 @@ const Bookings = lazyScreen(() => import('./Bookings'));
 const Budget = lazyScreen(() => import('./Budget'));
 const Packing = lazyScreen(() => import('./Packing'));
 const Documents = lazyScreen(() => import('./Documents'));
-const Share = lazyScreen(() => import('./Share'));
+const TripSettings = lazyScreen(() => import('./TripSettings'));
 const Assistant = lazyScreen(() => import('./Assistant'));
 const Journal = lazyScreen(() => import('./Journal'));
-const Notifications = lazyScreen(() => import('./Notifications'));
 const ImportScreen = lazyScreen(() => import('./Import'));
 const Spots = lazyScreen(() => import('./Spots'));
 
@@ -59,7 +58,7 @@ export function useTripCtx(): TripCtxValue {
 }
 
 const TABS: { key: string; label: string; icon: IconName; also?: string[] }[] = [
-  { key: '', label: '概要', icon: 'home', also: ['bookings', 'budget', 'docs', 'journal'] },
+  { key: '', label: '概要', icon: 'home', also: ['bookings', 'budget', 'docs', 'journal', 'share', 'notify', 'settings'] },
   { key: 'schedule', label: '予定', icon: 'calendar', also: ['map'] },
 ];
 
@@ -68,8 +67,6 @@ export const MORE: { key: string; label: string; icon: IconName; desc: string }[
   { key: 'budget', label: 'お金', icon: 'wallet', desc: '予算・支出・精算' },
   { key: 'spots', label: '行きたい場所', icon: 'landmark', desc: 'スポット・お店のリストと予約状況' },
   { key: 'packing', label: '持ち物・準備', icon: 'checklist', desc: 'チェックリストとやること' },
-  { key: 'share', label: 'パートナー共有', icon: 'users', desc: 'リンクで送り合う・書き出し' },
-  { key: 'notify', label: '通知', icon: 'bell', desc: 'リマインダー・カレンダー連携' },
 ];
 
 /** 旅行内の各画面の共通ヘッダー（戻る先は既定で概要） */
@@ -130,7 +127,7 @@ export function SyncBadge() {
   );
 }
 
-function MoreSheet({ trip, onClose, onEdit, conflicts }: { trip: Trip; onClose: () => void; onEdit: () => void; conflicts: number }) {
+function MoreSheet({ trip, onClose, onEdit }: { trip: Trip; onClose: () => void; onEdit: () => void }) {
   const toast = useToast();
   return (
     <Sheet title="その他" onClose={onClose}>
@@ -145,7 +142,6 @@ function MoreSheet({ trip, onClose, onEdit, conflicts }: { trip: Trip; onClose: 
           >
             <Glyph icon={m.icon} size="lg" />
             {m.label}
-            {m.key === 'share' && conflicts > 0 && <span className="tab-dot">{conflicts}</span>}
           </button>
         ))}
       </div>
@@ -250,7 +246,8 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
       content = <Documents />;
       break;
     case 'share':
-      content = <Share />;
+    case 'settings':
+      content = <TripSettings section="share" />;
       break;
     case 'ai':
       content = <Assistant />;
@@ -259,7 +256,7 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
       content = <Journal />;
       break;
     case 'notify':
-      content = <Notifications />;
+      content = <TripSettings section="notify" />;
       break;
     case 'import':
       content = <ImportScreen trip={trip} />;
@@ -308,9 +305,13 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
               <a key={m.key} href={`#/t/${trip.id}/${m.key}`} className={`rail-only${tab === m.key ? ' on' : ''}`} aria-current={tab === m.key ? 'page' : undefined}>
                 <Icon name={m.icon} />
                 {m.label}
-                {m.key === 'share' && conflicts > 0 && <span className="tab-dot">{conflicts}</span>}
               </a>
             ))}
+            <a href={`#/t/${trip.id}/share`} className={`rail-only${tab === 'share' || tab === 'notify' || tab === 'settings' ? ' on' : ''}`}>
+              <Icon name="gear" />
+              旅行の設定
+              {conflicts > 0 && <span className="tab-dot">{conflicts}</span>}
+            </a>
           </nav>
         </div>
         <div className="trip-main">
@@ -326,7 +327,7 @@ export function TripShell({ tripId, tab }: { tripId: string; tab: string }) {
           </Suspense>
         </div>
       </div>
-      {more && <MoreSheet trip={trip} conflicts={conflicts} onClose={() => setMore(false)} onEdit={() => { setMore(false); setEditing(true); }} />}
+      {more && <MoreSheet trip={trip} onClose={() => setMore(false)} onEdit={() => { setMore(false); setEditing(true); }} />}
       {editing && <TripForm trip={trip} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
       <TripMenuBridge onOpen={() => setMore(true)} onEdit={() => setEditing(true)} />
     </TripCtx.Provider>
@@ -350,19 +351,42 @@ function TripMenuBridge({ onOpen, onEdit }: { onOpen: () => void; onEdit: () => 
 export function openTripEdit() {
   window.dispatchEvent(new Event(OPEN_EDIT));
 }
-/** 旅行内のどのページでも右上に置く「…」。ほかの機能の一覧を開く（同期の競合があれば件数も出す） */
-export function MoreButton() {
+/** 旅行の設定（パートナー共有・通知）を開く歯車。同期の競合があれば件数も出す */
+export function SettingsButton() {
   const { trip } = useTripCtx();
   const conflicts = useLiveQuery(() => db.conflicts.where('tripId').equals(trip.id).filter((c) => !c.resolved).count(), [trip.id]) ?? 0;
   return (
     <button
       className="icon-btn"
-      aria-label={conflicts > 0 ? `メニュー（確認が必要な変更 ${conflicts}件）` : 'メニュー'}
-      onClick={() => window.dispatchEvent(new Event(OPEN_MORE))}
+      aria-label={conflicts > 0 ? `旅行の設定（確認が必要な変更 ${conflicts}件）` : '旅行の設定'}
+      onClick={() => navigate(`/t/${trip.id}/share`)}
       style={{ position: 'relative' }}
     >
-      <Icon name="more" stroke={2.25} />
+      <Icon name="gear" />
       {conflicts > 0 && <span className="tab-dot">{conflicts}</span>}
     </button>
+  );
+}
+
+/** 旅行内のどのページでも右上に置くボタン: 歯車（旅行の設定）と「…」（ほかの機能の一覧） */
+export function MoreButton() {
+  return (
+    <>
+      <SettingsButton />
+      <button className="icon-btn" aria-label="メニュー" onClick={() => window.dispatchEvent(new Event(OPEN_MORE))}>
+        <Icon name="more" stroke={2.25} />
+      </button>
+    </>
+  );
+}
+
+/** 単独ページ（ヘッダー付き）にも、旅行の設定の中（ヘッダーなし）にも置ける画面の外枠 */
+export function ScreenWrap({ embedded, title, children }: { embedded: boolean; title: string; children: ReactNode }) {
+  if (embedded) return <>{children}</>;
+  return (
+    <div className="screen">
+      <TripHeader title={title} />
+      {children}
+    </div>
   );
 }
