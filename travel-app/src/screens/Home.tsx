@@ -212,9 +212,6 @@ export function Home() {
           <button className="icon-btn" aria-label="パートナーから受け取る" onClick={() => navigate('/receive')}>
             <Icon name="users" />
           </button>
-          <button className="icon-btn" aria-label="資料から旅行をつくる" onClick={() => navigate('/import')}>
-            <Icon name="upload" />
-          </button>
           <button className="icon-btn" aria-label="設定" onClick={goSettings}>
             <Icon name="gear" />
           </button>
@@ -256,9 +253,6 @@ export function Home() {
           </ol>
           <button className="btn" onClick={() => setCreating(true)}>
             <Icon name="plus" /> 旅行を作成
-          </button>
-          <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => navigate('/import')}>
-            <Icon name="upload" /> 資料（PDF・画像）から旅行をつくる
           </button>
           <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => void addHawaiiSample().then((id) => navigate(`/t/${id}`))}>
             <Icon name="sparkle" /> ハワイのサンプルを見る

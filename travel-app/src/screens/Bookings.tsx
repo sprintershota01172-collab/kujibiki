@@ -486,11 +486,6 @@ export default function Bookings() {
         <span className="info-chip">ホテル {hotels.length}軒</span>
         <span className="info-chip">店・観光 {reservations.length - needCount}/{reservations.length} 予約済み</span>
         {uncovered.length > 0 && <span className="info-chip need">宿が未登録の夜 {uncovered.length}</span>}
-        {!readOnly && (
-          <button className="info-chip" onClick={() => navigate(`/t/${trip.id}/import`)}>
-            <Icon name="upload" /> 資料から読み込む
-          </button>
-        )}
       </div>
       <div className="frame-ctl">
         <Segmented

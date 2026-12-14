@@ -23,13 +23,16 @@ function AiSection() {
   const toast = useToast();
   const [s, setS] = useState<AiSettings | null>(null);
   const [key, setKey] = useState('');
+  // アシスタントと資料読み込みを外したので、AIの設定は「すでに使っていた人」がオフにする・キーを消すためだけに残す
+  const [show, setShow] = useState(false);
   useEffect(() => {
     void getAiSettings().then((x) => {
       setS(x);
       setKey(x.apiKey);
+      setShow(x.mode !== 'off' || !!x.apiKey);
     });
   }, []);
-  if (!s) return null;
+  if (!s || !show) return null;
   const save = async (next: AiSettings) => {
     setS(next);
     await setAiSettings(next);

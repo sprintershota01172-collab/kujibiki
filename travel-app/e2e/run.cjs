@@ -172,6 +172,7 @@ function check(name, ok, detail = '') {
     await page.goto(base);
     await page.getByText('最初の旅行をつくりましょう').waitFor();
     check('ホーム: 空の状態を表示', true);
+    check('ホーム: 「資料から旅行をつくる」ボタンは出さない', (await page.getByRole('button', { name: /資料/ }).count()) === 0);
     await shot('01-home-empty');
 
     // 2. 旅行を作成（都市検索で時差・通貨を自動設定）
@@ -722,7 +723,8 @@ function check(name, ok, detail = '') {
       // 概要の「旅の道具」から行きたい場所へ
       await sp.goto(`${base}#/t/${tid}`);
       await sp.locator('.tool-strip .tool').first().waitFor();
-      check('概要: その他の機能を横一列で表示', (await sp.locator('.tool-strip .tool').count()) >= 9);
+      const toolTops = await sp.locator('.tool-strip .tool').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+      check('概要: その他の機能を横一列で表示', toolTops.length >= 6 && new Set(toolTops).size === 1, JSON.stringify(toolTops));
       await sp.locator('.tool-strip .tool', { hasText: '行きたい場所' }).click();
       await sp.locator('.wish-add input').waitFor({ timeout: 5000 });
       check('行きたい場所: 概要から開ける', sp.url().endsWith(`/t/${tid}/spots`), sp.url());
@@ -776,7 +778,7 @@ function check(name, ok, detail = '') {
         const sheetText = await sp.locator('.sheet').innerText();
         await sp.keyboard.press('Escape');
         await sp.locator('.sheet').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
-        check('概要: 「旅の記録」「書類」は道具の列・メニューに出さない（すぐ見る書類の札もなし）', !tools.includes('旅の記録') && !tools.includes('書類') && !/旅の記録|書類/.test(sheetText) && (await sp.locator('.pinned-docs').count()) === 0, tools.join(','));
+        check('概要: 「旅の記録」「書類」「資料を読み込む」「アシスタント」は道具の列・メニューに出さない（すぐ見る書類の札もなし）', !tools.some((t) => /旅の記録|書類|資料を読み込む|アシスタント/.test(t)) && !/旅の記録|書類|資料を読み込む|アシスタント/.test(sheetText) && (await sp.locator('.pinned-docs').count()) === 0, tools.join(','));
         await sp.locator('.tool-strip .tool', { hasText: '予約' }).click();
         await sp.waitForURL(/\/bookings$/);
         check('概要: 道具の「予約」から予約ページへ（下のタブは概要のまま）', (await sp.locator('.tabbar nav a.on').first().innerText()).includes('概要'));
