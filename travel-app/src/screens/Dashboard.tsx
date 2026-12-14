@@ -13,7 +13,7 @@ import { NavBar } from '../ui/kit';
 import { navigate, useRoute } from '../ui/router';
 import { mdw } from '../ui/visual';
 import { Sheet } from '../ui/Sheet';
-import { MORE, openTripEdit, SyncBadge, useTripCtx } from './TripShell';
+import { MORE, openTripEdit, SettingsButton, SyncBadge, useTripCtx } from './TripShell';
 import { Glyph } from '../ui/kit';
 
 function itemEnd(it: TimelineItem): number | null {
@@ -167,9 +167,9 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
         right={
           <>
             <SyncBadge />
-            <button className="icon-btn" aria-label={conflicts > 0 ? `メニュー（確認が必要な変更 ${conflicts}件）` : 'メニュー'} onClick={onMore} style={{ position: 'relative' }}>
+            <SettingsButton />
+            <button className="icon-btn" aria-label="メニュー" onClick={onMore}>
               <Icon name="more" stroke={2.25} />
-              {conflicts > 0 && <span className="tab-dot">{conflicts}</span>}
             </button>
           </>
         }
@@ -307,10 +307,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
           <Glyph icon="checklist" size="lg" />
           <span className="tool-l">やること</span>
           {todoRows.length > 0 && <span className={`tool-n${todoWarn ? ' need' : ''}`}>{todoRows.length}</span>}
-        </button>
-        <button className="tool" onClick={onMore} aria-label="すべての機能">
-          <Glyph icon="grid" size="lg" />
-          <span className="tool-l">すべて</span>
         </button>
       </nav>
 

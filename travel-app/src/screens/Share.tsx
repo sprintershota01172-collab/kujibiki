@@ -18,7 +18,7 @@ import { Icon } from '../ui/Icon';
 import { LoginForm, useSession } from '../ui/session';
 import { Sheet } from '../ui/Sheet';
 import { errorText, useToast } from '../ui/toast';
-import { openTripEdit, TripHeader, useTripCtx } from './TripShell';
+import { openTripEdit, ScreenWrap, useTripCtx } from './TripShell';
 import { Glyph } from '../ui/kit';
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'オーナー', editor: '編集できる', viewer: '閲覧のみ' };
@@ -381,12 +381,11 @@ function PartnerSection() {
   );
 }
 
-export default function Share() {
+export default function Share({ embedded = false }: { embedded?: boolean }) {
   const { trip } = useTripCtx();
   const toast = useToast();
   return (
-    <div className="screen">
-      <TripHeader title="パートナーと共有" />
+    <ScreenWrap embedded={embedded} title="パートナーと共有">
 
       <div className="section-title" style={{ marginTop: 8 }}>
         <span>旅のメンバー</span>
@@ -456,6 +455,6 @@ export default function Share() {
         </button>
       </div>
       <p className="list-footer">書き出したファイルは「設定 → 旅行ファイルを読み込む」から取り込めます。予約番号などが含まれるため、信頼できる相手にだけ送ってください。</p>
-    </div>
+    </ScreenWrap>
   );
 }
