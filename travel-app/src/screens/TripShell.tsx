@@ -67,9 +67,7 @@ export const MORE: { key: string; label: string; icon: IconName; desc: string }[
   { key: 'bookings', label: '予約', icon: 'ticket', desc: 'フライト・ホテル・店や観光の予約' },
   { key: 'budget', label: 'お金', icon: 'wallet', desc: '予算・支出・精算' },
   { key: 'spots', label: '行きたい場所', icon: 'landmark', desc: 'スポット・お店のリストと予約状況' },
-  { key: 'import', label: '資料を読み込む', icon: 'upload', desc: 'PDF・画像から自動登録' },
   { key: 'packing', label: '持ち物・準備', icon: 'checklist', desc: 'チェックリストとやること' },
-  { key: 'ai', label: 'アシスタント', icon: 'sparkle', desc: '予定・予約の質問、日程の提案' },
   { key: 'share', label: 'パートナー共有', icon: 'users', desc: 'リンクで送り合う・書き出し' },
   { key: 'notify', label: '通知', icon: 'bell', desc: 'リマインダー・カレンダー連携' },
 ];
