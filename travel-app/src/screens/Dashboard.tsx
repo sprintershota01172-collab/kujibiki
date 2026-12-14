@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { addDays, deviceTimeZone, fmtDate, fmtDateShort, nowLabel, toMinutes, tzDiffHours } from '../lib/dates';
+import { addDays, fmtDate, fmtDateShort, nowLabel, toMinutes } from '../lib/dates';
 import { db, getKV } from '../lib/db';
 import { directionsUrl, isLatLng, type MapApp } from '../lib/geo';
 import { mergedTimeline, type TimelineItem } from '../lib/schedule';
@@ -90,15 +90,11 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
   const focus = current ?? nextItem;
   const focusUrl = focus?.plan && (focus.plan.address || isLatLng(focus.plan.lat, focus.plan.lng)) ? directionsUrl(focus.plan, trip.moveMode, mapApp) : null;
 
-  const current_wx = wx.data?.data.current;
-  const todayWx = wx.data?.data.days.find((d) => d.date === localToday);
   const tripWx = wx.data?.data.days.filter((d) => d.date >= trip.startDate && d.date <= trip.endDate) ?? [];
   const packDone = packing.filter((p) => p.checked).length;
   const packLeft = packing.length - packDone;
   const tasksLeft = tasks.filter((t) => !t.done);
   const toBook = plans.filter((p) => p.needsBooking && !p.booked);
-  const diff = tzDiffHours(deviceTimeZone(), tz, now);
-  const wxNow = current_wx ? weatherLabel(current_wx.code) : todayWx ? weatherLabel(todayWx.code) : null;
 
   const todo: { text: string; go: string; tone?: 'danger' | 'warn' }[] = [
     ...(conflicts > 0 ? [{ text: `同期の競合を確認（${conflicts}件）`, go: `/t/${trip.id}/share`, tone: 'danger' as const }] : []),
@@ -175,34 +171,6 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
         }
       />
 
-      {/* 枠1（全ページ同じ位置・同じ高さ）: 情報を短い札にして1行に並べる（横にスクロール） */}
-      <div className="frame-top info-line trip-head-v11" aria-label="旅行の状況">
-        {focusUrl && (
-          <a className="info-chip go" href={focusUrl} target="_blank" rel="noopener noreferrer" aria-label={`${focus?.title ?? ''}への経路`}>
-            <Icon name="nav" /> 経路
-          </a>
-        )}
-        <span className="info-chip">
-          現地 {nowLabel(tz, now)}
-          {Math.abs(diff) >= 0.5 ? `（${diff > 0 ? '+' : '−'}${Math.abs(diff)}h）` : ''}
-        </span>
-        {wxNow && (
-          <span className="info-chip" title={wxNow.label}>
-            <Icon name={wxNow.icon} />
-            {wxNow.label} {current_wx ? `${Math.round(current_wx.temp)}°` : todayWx ? `${Math.round(todayWx.max)}°` : ''}
-            {wx.data?.stale ? '（前回）' : ''}
-          </span>
-        )}
-        <button className="info-chip" onClick={() => navigate(`/t/${trip.id}/packing`)}>
-          持ち物 {packing.length ? `${packDone}/${packing.length}` : '未作成'}
-        </button>
-        {todoRows.length > 0 && (
-          <button className={`info-chip${todoWarn ? ' need' : ''}`} onClick={() => setTodoOpen(true)}>
-            やること {todoRows.length}
-          </button>
-        )}
-      </div>
-
       {/* 枠2: 切り替え（日付） */}
       <div className="frame-ctl">
         {days.length > 0 ? (
@@ -248,7 +216,14 @@ export function Dashboard({ onMore }: { onMore: () => void }) {
               })()}
               {' · '}予定 {dayCount}
             </span>
-            <button onClick={() => navigate(`/t/${trip.id}/schedule?date=${day}`)}>旅程を開く</button>
+            <span className="title-actions">
+              {focusUrl && isFocusDay && (
+                <a className="info-chip go" href={focusUrl} target="_blank" rel="noopener noreferrer" aria-label={`${focus?.title ?? ''}への経路`}>
+                  <Icon name="nav" /> 経路
+                </a>
+              )}
+              <button onClick={() => navigate(`/t/${trip.id}/schedule?date=${day}`)}>旅程を開く</button>
+            </span>
           </div>
           <div key={day} className={`day-tl${dayDir ? ` in-${dayDir}` : ''}`}>
             {dayList.length === 0 && !(isFocusDay && focus) ? (

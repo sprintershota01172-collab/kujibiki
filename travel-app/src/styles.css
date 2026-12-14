@@ -2187,3 +2187,5 @@ button.side-tile:active { transform: scale(0.97); }
 .trip-overview.framed > .tool-strip { gap: 0; overflow-x: visible; padding-left: 4px; padding-right: 4px; }
 .trip-overview.framed > .tool-strip .tool { flex: 1 1 0; width: auto; min-width: 0; }
 .trip-overview.framed > .tool-strip .tool-l { max-width: 100% !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 概要は上の札の行をなくしたので、日付の行を他ページの札の行と同じ高さ（位置）から始める */
+.trip-overview.framed > .nav + .frame-ctl { margin-top: 2px; }
